@@ -162,7 +162,7 @@ class DenStream:
                     nn_omc_id = nn_omc.mc_id
                     mc_id = nn_omc_id
                     self.update_mc_pos(nn_omc)
-                    event_log += "insert O" + str(nn_omc_id) + ";"
+                    event_log += f"insert O{nn_omc_id} ({nn_omc.get_radius()});"
                     nn_omc.calc_status(self.t)
                     if nn_omc.status != "outlier":
                         self.pmcs[nn_omc_id] = self.omcs.pop(nn_omc_id)
@@ -170,7 +170,7 @@ class DenStream:
             else:
                 mc_id = nn_pmc.mc_id
                 self.update_mc_pos(nn_pmc)
-                event_log += "insert P" + str(mc_id) + ";"
+                event_log += f"insert P{mc_id} ({nn_pmc.get_radius()});"
         if self.t % self.fading_time == 0:
             if self.stream_speed is None or self.d_ctr % self.stream_speed == 0:
                 #print("check time")
@@ -252,6 +252,8 @@ class DenStreamMicroCluster:
         self.cf2 = deepcopy(cf2)
         self.timestamp = timestamp
         self.creation_timestamp = timestamp
+        self.dist_sum = 0
+        self.max_dist = 0
         self.w = w
         self.xi = 1
         self.mc_data = [instance]
@@ -326,8 +328,11 @@ class DenStreamMicroCluster:
             cf1_test.append(dcf_1 * self.cf1[d] + dcf_2 * cf12[d])
             cf2_test.append(dcf_1 * self.cf2[d] + dcf_2 * cf22[d])
         w_test = dcf_1 * self.w + dcf_2 * w2
+        instance_dist = utils.distance_calc(instance, self.mean, self.dist)
+        dist_sum_test = dcf_1 * self.dist_sum + dcf_2 * instance_dist
+        max_dist_test = max(self.max_dist, instance_dist)
 
-        radius_test = self.get_potential_radius(cf1_test, cf2_test, w_test, instance)
+        radius_test = self.get_potential_radius(cf1_test=cf1_test, cf2_test=cf2_test, w_test=w_test, dist_sum_test=dist_sum_test, max_dist_test=max_dist_test, instance=instance)
         if radius_test <= self.epsilon:
             self.cf1 = cf1_test
             self.cf2 = cf2_test
@@ -351,8 +356,10 @@ class DenStreamMicroCluster:
             cf2 = np.array(self.cf2)
             cf1 = np.array(self.cf1)
             n = self.w
+            dist_sum = self.dist_sum
+            max_dist = self.max_dist
             data = np.array(self.mc_data)
-            radius = get_boundary(self.boundary_type, mc_id=self.mc_id, cf2=cf2, cf1=cf1, n=n, data=data, mc_pos=mc_pos, bypass=False, distance=self.dist)
+            radius = get_boundary(self.boundary_type, direction="expansive", mc_id=self.mc_id, cf2=cf2, cf1=cf1, n=n, data=data, mc_pos=mc_pos, eps=self.epsilon, dist_sum=dist_sum, max_dist=max_dist, bypass=False, distance=self.dist)
             # https://stackoverflow.com/questions/944700/how-to-check-for-nan-values
             if radius < 0 or math.isnan(radius):
                 return 0
@@ -361,7 +368,7 @@ class DenStreamMicroCluster:
         else:
             raise ValueError("Negative Count")
 
-    def get_potential_radius(self, cf1_test, cf2_test, w_test, instance):
+    def get_potential_radius(self, cf1_test, cf2_test, w_test, dist_sum_test, max_dist_test, instance):
         cf1_test = np.array(cf1_test)
         cf2_test = np.array(cf2_test)
         mc_pos_test = deepcopy(self.handler.mc_pos)
@@ -369,8 +376,8 @@ class DenStreamMicroCluster:
         data_test = deepcopy(self.mc_data)
         data_test.append(instance)
         data_test = np.array(data_test)
-        potential_radius = get_boundary(self.boundary_type, mc_id=self.mc_id, cf2=cf2_test, cf1=cf1_test, n=w_test, data=data_test, mc_pos=mc_pos_test,
-                            bypass=False, distance=self.dist)
+        potential_radius = get_boundary(self.boundary_type, direction="expansive", mc_id=self.mc_id, cf2=cf2_test, cf1=cf1_test, n=w_test, eps=self.epsilon, data=data_test, mc_pos=mc_pos_test,
+                            dist_sum=dist_sum_test, max_dist=max_dist_test, bypass=False, distance=self.dist)
         #https://stackoverflow.com/questions/944700/how-to-check-for-nan-values
         if potential_radius < 0 or math.isnan(potential_radius):
             return 0
@@ -386,6 +393,11 @@ class DenStreamMicroCluster:
             self.cf1[d] = dcf_1 * self.cf1[d] + dcf_2 * cf12[d]
             self.cf2[d] = dcf_1 * self.cf2[d] + dcf_2 * cf22[d]
         self.w = dcf_1 * self.w + dcf_2 * w2
+
+        instance_dist = utils.distance_calc(instance, self.mean, self.dist)
+        self.dist_sum = dcf_1 * self.dist_sum + dcf_2 * instance_dist
+        self.max_dist = max(self.max_dist, instance_dist)
+
         self.timestamp = max_ts
         self.mc_data.append(instance)
         self.count += 1

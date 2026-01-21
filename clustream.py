@@ -18,8 +18,10 @@ class CluStream:
     # mbf: t
     # delta: delta
     # m: m
-    def __init__(self, max_mc: int, init_num: int = None, mbf: float = 2.0, one_mbf: float = 1.0, m: int = 10, delta: float = 512,
-                 random_state: int = 0, b=1, l=0, dist="euclidean", boundary_type="normed_deviation", one_boundary_type="closest_mc",
+    def __init__(self, max_mc: int, init_num: int = None, mbf: float = 2.0, one_mbf: float = 1.0, m: int = 10,
+                 delta: float = 512,
+                 random_state: int = 0, b=1, l=0, eps=0.16, dist="euclidean", boundary_type="normed_deviation",
+                 one_boundary_type="closest_mc",
                  window=None, verbose=False):
         super().__init__()
         self.max_mc = max_mc
@@ -52,7 +54,7 @@ class CluStream:
         self.t = 0
         self.window = window
         self.d_ctr = 0
-
+        self.eps = eps
 
     def learn_one(self, x, t: int = None):
         if self.window is not None:
@@ -66,7 +68,7 @@ class CluStream:
             self.init_storage.append(x)
             self.init_timestamps.append(self.t)
             if len(self.init_storage) == self.init_num:
-                if self.init_num <= self.max_mc: # no need for k-Means if we can just use the instances as initial MCs
+                if self.init_num <= self.max_mc:  # no need for k-Means if we can just use the instances as initial MCs
                     clustering = list(range(len(self.init_storage)))
                 else:
                     kmeans = KMeans(n_clusters=self.max_mc, random_state=self.random_state)
@@ -86,12 +88,13 @@ class CluStream:
                 return -1, "initialization;"
         else:
             closest_mc_id, nn_dist = self.find_closest_mc_id(x, return_distance=True)
-            if nn_dist <= self.mcs[closest_mc_id].get_boundary(): # within the maximum boundary vs outside of maximum boundary, edge case 0 distance with 0 radius (due to duplicates) produces constant influx of micro-clusters, so interpreted as less and equals for insertion
+            boundary = self.mcs[closest_mc_id].get_mc_boundary()
+            if nn_dist <= boundary:  # within the maximum boundary vs outside of maximum boundary, edge case 0 distance with 0 radius (due to duplicates) produces constant influx of micro-clusters, so interpreted as less and equals for insertion
                 self.mcs[closest_mc_id].insert_one(x, self.t)
                 self.update_mc(self.mcs[closest_mc_id])
                 if self.verbose:
                     print("insert", closest_mc_id)
-                event_log = "insert " + str(closest_mc_id) + ";"
+                event_log = f"insert {closest_mc_id} ({nn_dist:.3f} <= {boundary:.3f});"
                 return closest_mc_id, event_log
             else:
                 # prune relevance timestamp
@@ -126,7 +129,7 @@ class CluStream:
                     self.delete_mc(nmc2.mc_id)
                     if self.verbose:
                         print("merge", nmc1.mc_id, nmc2.mc_id, flush=True)
-                    event_log += "merge " + str(nmc1.mc_id) + ";"
+                    event_log += f"merge {nmc2.mc_id} into {nmc1.mc_id} ({min_dist:.3f});"
                     del nmc2
                 assert len(self.mcs) < self.max_mc
                 new_mc_id = self.init_mc(x, self.t)
@@ -138,7 +141,6 @@ class CluStream:
     def update_mc(self, updated_mc):
         updated_mc_id = updated_mc.mc_id
         self.mc_pos[updated_mc_id] = updated_mc.mean
-
 
     def delete_mc(self, del_id):
         self.mcs.pop(del_id)
@@ -171,7 +173,6 @@ class CluStream:
         else:
             return closest_mc_id
 
-
     def learn(self, xs: list, timestamps: list = None):
         mc_ids = []
         event_logs = []
@@ -181,22 +182,24 @@ class CluStream:
             event_logs.append(event_log)
         return mc_ids, event_logs
 
-
     def init_mc(self, instance, timestamp, mc_id=None):
         if mc_id is None:
             mc_id = self.mc_id
         assert mc_id not in self.mcs.keys()
         cf2x = []
         cf1x = []
-        cf2t = timestamp**2
+        cf2t = timestamp ** 2
         cf1t = timestamp
         for d in range(len(instance)):
             cf2x.append(instance[d] ** 2)
             cf1x.append(instance[d])
         # undecayed since just initialized, even if decay
-        mc = CluStreamMicroCluster(handler=self, mc_id=mc_id, cf2x=cf2x, cf1x=cf1x, cf2t=cf2t, cf1t=cf1t, n=1, t=timestamp, count=1,
-                                   m=self.m,  mbf=self.mbf, one_mbf=self.one_mbf, b=self.b, l=self.l, dist=self.dist,
-                                   boundary_type=self.boundary_type, one_boundary_type=self.one_boundary_type, data=instance)
+        mc = CluStreamMicroCluster(handler=self, mc_id=mc_id, cf2x=cf2x, cf1x=cf1x, cf2t=cf2t, cf1t=cf1t, n=1,
+                                   t=timestamp, count=1,
+                                   m=self.m, mbf=self.mbf, one_mbf=self.one_mbf, b=self.b, l=self.l, eps=self.eps,
+                                   dist=self.dist,
+                                   boundary_type=self.boundary_type, one_boundary_type=self.one_boundary_type,
+                                   data=instance)
         self.mcs[mc_id] = mc
         self.mc_id = max(self.mcs.keys()) + 1
         return mc_id
@@ -206,7 +209,8 @@ class CluStream:
 
 
 class CluStreamMicroCluster:
-    def __init__(self, handler, mc_id, cf2x, cf1x, cf2t, cf1t, n, t, count, m, mbf, one_mbf, b, l, dist, boundary_type, one_boundary_type, data):
+    def __init__(self, handler, mc_id, cf2x, cf1x, cf2t, cf1t, n, t, count, m, mbf, one_mbf, b, l, eps, dist,
+                 boundary_type, one_boundary_type, data):
 
         """
         :param mc_id: micro-clustering id -> unique
@@ -223,7 +227,6 @@ class CluStreamMicroCluster:
         :param dist: distance function (hyperparameter of main method)
         """
 
-
         #content
         self.mc_id = mc_id
         self.cf2x = copy.deepcopy(cf2x)
@@ -231,6 +234,8 @@ class CluStreamMicroCluster:
         self.cf2t = cf2t
         self.cf1t = cf1t
         self.n = n
+        self.dist_sum = 0
+        self.max_dist = 0
         self.last_update = t
 
         #helpers
@@ -243,33 +248,48 @@ class CluStreamMicroCluster:
         self.m = m
         self.b = b
         self.l = l
+        self.eps = eps
         self.mbf = mbf
         self.one_mbf = one_mbf
         self.dist = dist
         self.boundary_type = boundary_type
         self.one_boundary_type = one_boundary_type
 
-
         #calculated metrics
         self.mean = None
         self.stdev = None
         self.metric_update = None
         self.relevance_stamp = None
-        self.recalc_metrics(self.last_update) # calculate mean + stdev
+        self.recalc_metrics(self.last_update)  # calculate mean + stdev
 
-    def get_boundary(self):
+        self.use_parent_for_others = True
+        self.mc_pos = None
+
+    def get_mc_boundary(self):
         if self.count == 0:
             return 0
         elif self.count >= 1:
-            mc_pos = copy.deepcopy(self.handler.mc_pos)
+            if self.use_parent_for_others:
+                mc_pos = copy.deepcopy(self.handler.mc_pos)
+            else:
+                mc_pos = self.mc_pos
             cf2 = np.array(self.cf2x)
             cf1 = np.array(self.cf1x)
             n = self.n
+            dist_sum = self.dist_sum
+            max_dist = self.max_dist
             data = np.array(self.mc_data)
             if self.count == 1:
-                boundary = self.one_mbf * get_boundary(self.one_boundary_type, mc_id=self.mc_id, cf2=cf2, cf1=cf1, n=n, data=data, mc_pos=mc_pos, bypass=False, distance=self.dist)
+                boundary = self.one_mbf * get_boundary(self.one_boundary_type, direction="inclusive", mc_id=self.mc_id,
+                                                       cf2=cf2, cf1=cf1, n=n, data=data, mc_pos=mc_pos, eps=self.eps,
+                                                       dist_sum=dist_sum, max_dist=max_dist, bypass=False,
+                                                       distance=self.dist)
             else:
-                boundary = self.mbf * get_boundary(self.boundary_type, mc_id=self.mc_id, cf2=cf2, cf1=cf1, n=n, data=data, mc_pos=mc_pos, bypass=False, distance=self.dist)
+                #print(self.mc_id)
+                boundary = self.mbf * get_boundary(self.boundary_type, direction="inclusive", mc_id=self.mc_id, cf2=cf2,
+                                                   cf1=cf1, n=n, data=data, mc_pos=mc_pos, eps=self.eps,
+                                                   dist_sum=dist_sum, max_dist=max_dist, bypass=False,
+                                                   distance=self.dist)
             # https://stackoverflow.com/questions/944700/how-to-check-for-nan-values
             if boundary < 0 or math.isnan(boundary):
                 return 0
@@ -278,9 +298,8 @@ class CluStreamMicroCluster:
         else:
             raise ValueError("Negative Count")
 
-
-    def insert(self, n2, count2, cf2x2, cf1x2, cf2t2, cf1t2, timestamp, mc_history2, mc_data2):
-        max_ts = max(timestamp,self.last_update)
+    def insert(self, n2, count2, cf2x2, cf1x2, cf2t2, cf1t2, dist_sum2, max_dist2, timestamp, mc_history2, mc_data2):
+        max_ts = max(timestamp, self.last_update)
         dcf_1 = self.b ** (-self.l * (max_ts - self.last_update))
         dcf_2 = self.b ** (-self.l * (max_ts - timestamp))
 
@@ -288,6 +307,9 @@ class CluStreamMicroCluster:
             self.cf2x[d] = dcf_1 * self.cf2x[d] + dcf_2 * cf2x2[d]
             self.cf1x[d] = dcf_1 * self.cf1x[d] + dcf_2 * cf1x2[d]
         self.n = dcf_1 * self.n + dcf_2 * n2
+        self.dist_sum = dcf_1 * self.dist_sum + dcf_2 * dist_sum2
+        #print(self.mc_id, "inserted", self.dist_sum)
+        self.max_dist = max(max_dist2, self.max_dist)
 
         # no aging on timestamps
         self.cf2t += cf2t2
@@ -297,12 +319,12 @@ class CluStreamMicroCluster:
         self.last_update = max_ts
         self.recalc_metrics(self.last_update)
 
-        self.mc_history.extend(mc_history2) # if you have duplicates, there is something wrong
+        self.mc_history.extend(mc_history2)  # if you have duplicates, there is something wrong
         self.mc_data.extend(mc_data2)
-        assert len(self.mc_data) == self.count
+        #assert len(self.mc_data) == self.count # doesn't hold for subtraction
         #if self.l == 0: # no aging -> mean has to be actual data mean
-            #print(self.mean, np.mean(self.mc_data, axis=0))
-           # assert np.allclose(self.mean, np.mean(self.mc_data, axis=0))
+        #print(self.mean, np.mean(self.mc_data, axis=0))
+        # assert np.allclose(self.mean, np.mean(self.mc_data, axis=0))
 
     def insert_one(self, instance, timestamp):
         n2 = 1
@@ -310,12 +332,15 @@ class CluStreamMicroCluster:
         mc_data2 = [instance]
         cf2x2 = []
         cf1x2 = []
-        cf2t2 = timestamp**2
+        cf2t2 = timestamp ** 2
         cf1t2 = timestamp
         for d in range(len(instance)):
             cf2x2.append(instance[d] ** 2)
             cf1x2.append(instance[d])
-        self.insert(n2,n2,cf2x2,cf1x2,cf2t2,cf1t2,timestamp, mc_history2, mc_data2)
+        instance_dist = utils.distance_calc(instance, self.mean, self.dist)
+        #print(self.mc_id, "inserting", instance_dist)
+        self.insert(n2=n2, count2=n2, cf2x2=cf2x2, cf1x2=cf1x2, cf2t2=cf2t2, cf1t2=cf1t2, dist_sum2=instance_dist,
+                    max_dist2=instance_dist, timestamp=timestamp, mc_history2=mc_history2, mc_data2=mc_data2)
 
     def merge(self, mc2):
         n2 = mc2.n
@@ -327,20 +352,40 @@ class CluStreamMicroCluster:
         cf2t2 = mc2.cf2t
         cf1t2 = mc2.cf1t
         timestamp = mc2.last_update
-        self.insert(n2,count2,cf2x2,cf1x2,cf2t2,cf1t2,timestamp, mc_history2, mc_data2)
+        #print(self.mc_id, mc2.mc_id, "merging", mc2.dist_sum)
+        self.insert(n2=n2, count2=count2, cf2x2=cf2x2, cf1x2=cf1x2, cf2t2=cf2t2, cf1t2=cf1t2, dist_sum2=mc2.dist_sum,
+                    max_dist2=mc2.max_dist, timestamp=timestamp, mc_history2=mc_history2, mc_data2=mc_data2)
 
     def subtract(self, mc2):
         n2 = -1 * mc2.n
         count2 = -1 * mc2.count
         mc_history2 = mc2.mc_history
         mc_data2 = []
+
+        old_len = len(self.mc_data)
+        prior_len = len(mc2.mc_data)
+        mc_data_strs = [str(mc_dat.tolist()) for mc_dat in self.mc_data]
+        uniques, indices = np.unique(mc_data_strs, return_index=True)
+        uniq_dict = dict(zip(uniques, indices))
+        for mc_dat2 in mc2.mc_data:
+            mc_data_strs.remove(str(mc_dat2.tolist()))
+        self.mc_data = [self.mc_data[uniq_dict[key]] for key in mc_data_strs]
+
+        new_len = len(self.mc_data)
+        assert old_len - prior_len == new_len
+
         cf2x2 = -1 * np.array(mc2.cf2x)
         cf1x2 = -1 * np.array(mc2.cf1x)
         cf2t2 = -1 * mc2.cf2t
         cf1t2 = -1 * mc2.cf1t
+
+        dist_sum2 = -1 * mc2.dist_sum
+        max_dist2 = 0 # can't subtract max_dist
+
         #print(cf2x2, cf1x2, cf2t2, cf1t2)
         timestamp = mc2.last_update
-        self.insert(n2,count2,cf2x2,cf1x2,cf2t2,cf1t2,timestamp, mc_history2, mc_data2)
+        self.insert(n2=n2, count2=count2, cf2x2=cf2x2, cf1x2=cf1x2, cf2t2=cf2t2, cf1t2=cf1t2, dist_sum2=dist_sum2,
+                    max_dist2=max_dist2, timestamp=timestamp, mc_history2=mc_history2, mc_data2=mc_data2)
 
     def get_dict(self):
         dic = {}
@@ -355,7 +400,7 @@ class CluStreamMicroCluster:
         dic['count'] = self.count
         dic['mean'] = self.mean
         dic['stdev'] = self.stdev
-        dic['boundary'] = self.get_boundary()
+        dic['boundary'] = self.get_mc_boundary()
         dic['relevance_stamp'] = self.relevance_stamp
         return dic
 
@@ -364,15 +409,15 @@ class CluStreamMicroCluster:
 
     def recalc_metrics(self, timestamp):
         self.mean = np.array(self.cf1x) / self.n
-        self.stdev = ((np.array(self.cf2x)/self.n) - (np.array(self.cf1x)/self.n)**2)**0.5
+        self.stdev = ((np.array(self.cf2x) / self.n) - (np.array(self.cf1x) / self.n) ** 2) ** 0.5
         if self.count < 1:
             self.relevance_stamp = 0
-        elif self.count < 2*self.m:
-            self.relevance_stamp = self.cf1t/self.count
+        elif self.count < 2 * self.m:
+            self.relevance_stamp = self.cf1t / self.count
         else:
             time_mean = self.cf1t / self.count
-            time_std = ((self.cf2t/self.count) - (self.cf1t/self.count)**2)**0.5
-            ppf = 1-(self.m/(2.0*self.count))
+            time_std = ((self.cf2t / self.count) - (self.cf1t / self.count) ** 2) ** 0.5
+            ppf = 1 - (self.m / (2.0 * self.count))
             #https://stackoverflow.com/questions/65988123/how-to-compute-the-percentiles-from-a-normal-distribution-in-python
             dist = stats.norm(loc=time_mean, scale=time_std)
             self.relevance_stamp = dist.ppf(ppf)
@@ -382,13 +427,14 @@ class CluStreamMicroCluster:
     def __str__(self):
         return str(self.get_dict())
 
+
 from pprint import pprint
 import matplotlib.pyplot as plt
 import matplotlib.patches as ptc
 
 if __name__ == '__main__':
 
-    stream, labels = load_data("complex9")#[[0],[1],[3],[7],[8],[9]]
+    stream, labels = load_data("complex9")  #[[0],[1],[3],[7],[8],[9]]
     ts = list(range(len(stream)))
     make_fig = True
     clustream = CluStream(max_mc=100, init_num=1000, verbose=False, boundary_type="normed_features")
@@ -405,19 +451,21 @@ if __name__ == '__main__':
                     if "merge" in event:
                         merge_id = event.split(" ")[1]
 
-            plt.figure(figsize=(8,8))
+            plt.figure(figsize=(8, 8))
             batch_start = max(0, i + 1 - 500)
             for mc_id, mc in mcs.items():
                 #print(mc.mean)
-                mc_patch = ptc.Circle((float(mc.mean[0]), float(mc.mean[1])), mc.get_boundary(), alpha=0.4, color="lightgrey")
+                mc_patch = ptc.Circle((float(mc.mean[0]), float(mc.mean[1])), mc.get_mc_boundary(), alpha=0.4,
+                                      color="lightgrey")
                 plt.scatter(x=mc.mean[0], y=mc.mean[1], c=mc_id, alpha=1, s=100)
                 plt.gca().add_patch(mc_patch)
                 if merge_id is not None:
                     if int(merge_id) == int(mc_id):
-                        print("merged")
+                        #print("merged")
                         plt.scatter(x=mc.mean[0], y=mc.mean[1], c="pink", alpha=1, marker="x", s=150)
-            plt.scatter(x=np.array(stream)[batch_start:i+1][:,0], y=np.array(stream)[batch_start:i+1][:,1], cmap=plt.get_cmap("jet"), c=labels[batch_start:i+1], s=10)
-            plt.scatter(x=np.array(stream)[i:i+1][:,0], y=np.array(stream)[i:i+1][:,1], c="pink", s=25)
+            plt.scatter(x=np.array(stream)[batch_start:i + 1][:, 0], y=np.array(stream)[batch_start:i + 1][:, 1],
+                        cmap=plt.get_cmap("jet"), c=labels[batch_start:i + 1], s=10)
+            plt.scatter(x=np.array(stream)[i:i + 1][:, 0], y=np.array(stream)[i:i + 1][:, 1], c="pink", s=25)
             plt.savefig(f"test_figures/clustream/complex9_clustream_{i}.png", bbox_inches='tight')
             plt.close()
     final_time_own = default_timer() - start

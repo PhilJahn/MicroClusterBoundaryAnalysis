@@ -195,7 +195,7 @@ def load_data(dsname, seed=0, batch=None, batch_max=None, scale=True, standard=F
         scaler = StandardScaler()
         X = scaler.fit_transform(X)
 
-    y = get_noise_labels(y)
+    #y = get_noise_labels(y)
 
     if batch is not None and batch_max is not None:
         X = X[:batch*batch_max]
@@ -203,6 +203,7 @@ def load_data(dsname, seed=0, batch=None, batch_max=None, scale=True, standard=F
     return X, y
 
 if __name__ == "__main__":
-    data, label = load_data("complex8")
+    data, label = load_data("densired2")
     #print(data[0:40])
     print(data.shape, label.shape)
+    print(np.unique(label))
