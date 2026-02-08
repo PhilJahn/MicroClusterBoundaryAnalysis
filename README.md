@@ -71,6 +71,14 @@ The identifiers for boundaries may differ between code parts:
 
 We used the code in ```figure_maker.py``` and ```table_maker.py``` to make our figures and tables. Some utility value for evaluation were extracted separately in them.
 
+## Datasets
+
+All datasets aside from HAR and Adult are set up to be automatically downloaded. 
+
+HAR has to be downloaded from the [UCI repository](https://archive.ics.uci.edu/dataset/240/human+activity+recognition+using+smartphones)
+
+Adult (in its processed form) has to be downloaded from [Zenodo](https://doi.org/10.5281/zenodo.12533514)
+
 ## External Code
 
 We used some external code for metric calculation:
