@@ -19,7 +19,7 @@ def read_file(dsname):
         label = data[:, -1]
         return x, label
     except FileNotFoundError:
-        if dsname == "kddcup":
+        if dsname == "kddcup" or dsname == "kddcup100k":
             data, label = sklearn.datasets.fetch_kddcup99(return_X_y =True, download_if_missing=True, data_home="./data/sklearn_download/")
             _, label = np.unique(label,return_inverse=True)
             third_uniques = dict(enumerate(np.sort(np.unique(np.array(data)[:, 2]))))
@@ -39,10 +39,10 @@ def read_file(dsname):
                     raise ValueError
                 k[2] = third_dict[k[2]]
                 k[3] = fourth_dict[k[3]]
-            return data, label
-        elif dsname == "covertype":
-            data, label = sklearn.datasets.fetch_covtype(return_X_y =True, download_if_missing=True, data_home="./data/sklearn_download/")
-            return data, label
+            if dsname == "kddcup":
+                return data, label
+            else:
+                return data[:100000], label[:100000]
         elif dsname == "pendigits": # UCI: DOI:10.24432/C5MG6K, E. Alpaydin, Fevzi. Alimoglu, licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.
             if not os.path.exists("./data/uci_download/pendigits_label.npy"):
                 pendigits = fetch_ucirepo(id=81)
@@ -54,8 +54,8 @@ def read_file(dsname):
             y = np.load("./data/uci_download/pendigits_label.npy", allow_pickle=True)
             y = y.reshape(1, len(y))[0]
             return X, y
-        elif dsname == "har": # UCI: DOI:10.24432/C54S4K, Jorge Reyes-Ortiz, Davide Anguita, Alessandro Ghio, Luca Oneto, Xavier Parra, licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.
-            if not os.path.exists("./data/adult/HAR_data.npy"):
+        elif dsname == "har" or dsname == "har_new" or dsname == "har2k": # UCI: DOI:10.24432/C54S4K, Jorge Reyes-Ortiz, Davide Anguita, Alessandro Ghio, Luca Oneto, Xavier Parra, licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.
+            if not os.path.exists("./data/real_uci/HAR/HAR_data.npy"):
                 X = []
                 file = open("./data/real_uci/HAR/X_test.txt")
                 for line in file:
@@ -85,7 +85,10 @@ def read_file(dsname):
             X = np.load("./data/real_uci/HAR/HAR_data.npy", allow_pickle=True)
             y = np.load("./data/real_uci/HAR/HAR_label.npy", allow_pickle=True)
             y = y.reshape(1, len(y))[0]
-            return X, y
+            if dsname == "har" or dsname == "har_new":
+                return X, y
+            else:
+                return X[:2000], y[:2000]
         elif dsname == "adult":
             # UCI: DOI:10.24432/C5XW20, Barry Becker, Ronny Kohavi, licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.
             # Preprocessed: Pustozerova, A., & Schuster, V. (2024). Adult dataset preprocessed [Data set]. Zenodo. https://doi.org/10.5281/zenodo.12533514, licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.
@@ -110,32 +113,8 @@ def read_file(dsname):
             #if not os.path.exists("./data/capymoa_download/electricity.arff"):
                 #Electricity(directory="./data/capymoa_download/")
             file = open("./data/capymoa_download/electricity.arff", "r")
-        elif dsname == "hyper":
-            if not os.path.exists("./data/capymoa_download/"):
-                os.mkdir("./data/capymoa_download/")
-            #if not os.path.exists("./data/capymoa_download/Hyper100k.arff"):
-                #Hyper100k(directory="./data/capymoa_download/")
-            file = open("./data/capymoa_download/Hyper100k.arff", "r")
-        elif dsname == "rbfm":
-            if not os.path.exists("./data/capymoa_download/"):
-                os.mkdir("./data/capymoa_download/")
-            #if not os.path.exists("./data/capymoa_download/RBFm_100k.arff"):
-                #RBFm_100k(directory="./data/capymoa_download/")
-            file = open("./data/capymoa_download/RBFm_100k.arff", "r")
         else:
-            try:
-                file = open("./data/synthetic_milaan9" + "/" + dsname + ".arff", "r")
-            except FileNotFoundError:
-                try:
-                    file = open("./data/real-world" + "/" + dsname + ".arff", "r")
-                except FileNotFoundError:
-                    try:
-                        file = open("./data/ucipp-master/uci/" + dsname + ".arff", "r")
-                    except:
-                        try:
-                            file = open("./data/artificial" + "/" + dsname + ".arff", "r")
-                        except:
-                            raise FileNotFoundError
+            raise FileNotFoundError
     x = []
     label = []
     for line in file:
@@ -148,8 +127,6 @@ def read_file(dsname):
                 continue
             k = []
 
-            if dsname == "hyper":
-                j = j[:-1]
 
             if dsname == "adult":
                 temp = j.pop(6) # prediction target is at position 6, move to end
@@ -180,14 +157,9 @@ def read_file(dsname):
     file.close()
     return np.array(x), np.array(label).reshape(1, len(label))[0]
 
-shuffle_list = ["densired2","densired5","densired10","densired50","densired100",
-                "complex9","complex8","diamond9","aggregation","D31","R15"]
 def load_data(dsname, seed=0, batch=None, batch_max=None, scale=True, standard=False):
     generator = np.random.Generator(PCG64(seed))
     X, y = read_file(dsname)
-    if dsname in shuffle_list:
-        idx = generator.permutation(len(X))
-        X, y = X[idx], y[idx]
     if scale:
         scaler = MinMaxScaler()
         X = scaler.fit_transform(X)
@@ -200,10 +172,11 @@ def load_data(dsname, seed=0, batch=None, batch_max=None, scale=True, standard=F
     if batch is not None and batch_max is not None:
         X = X[:batch*batch_max]
         y = y[:batch*batch_max]
+    X = X.astype(np.double)
     return X, y
 
 if __name__ == "__main__":
-    data, label = load_data("densired2")
-    #print(data[0:40])
-    print(data.shape, label.shape)
-    print(np.unique(label))
+    for dataset in ["har", "pendigits", "electricity", "adult", "kddcup100k"]:
+        data, label = load_data(dataset)
+        #print(data[0:40])
+        print(dataset, data.shape, label.shape, len(np.unique(label)))

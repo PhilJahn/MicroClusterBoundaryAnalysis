@@ -4,6 +4,7 @@ from copy import copy, deepcopy
 import numpy as np
 from sklearn.cluster import DBSCAN
 from sklearn.neighbors import NearestNeighbors
+from sympy import false
 
 import utils
 from boundary_handler import get_boundary
@@ -12,13 +13,23 @@ from datahandler import load_data
 
 class DenStream:
 
-    # init_num: initN
+    # init_num: initialization number
+    # mu: minPts/mu, weight required for core micro-clusters
+    # beta: beta, ratio of weight required for potential core micro-clusters
+    # epsilon: epsilon: maximum radius/boundary value
+    # b: base value for aging function: 2 in DenStream
+    # l: lambda: exponent for aging function (*-1)
+    # stream_speed: number of instances per timestamp
+    # distance: mostly only support Euclidean distance
+    # boundary_type: boundary method to use for micro-cluster boundaries
+
+
     def __init__(self, init_num: int = 1000, mu: int = 10, beta: float = 0.2, epsilon: float = 16.0, b=2,
-                 l: float = 0.25, stream_speed: int = 1000, alpha=None, heuristic=False, distance="euclidean",
-                 boundary_type = "normed_features", verbose=False):
+                 l: float = 0.25, stream_speed: int = 1000, distance="euclidean",
+                 boundary_type="normed_features", verbose=False):
         super().__init__()
         self.t = 0
-        self.d_ctr = 0
+        self.d_ctr = -1
         self.verbose = verbose
         self.mc_id = 0
         self.stream_speed = stream_speed
@@ -34,14 +45,8 @@ class DenStream:
         if not (mu * beta > 1):
             raise ValueError("mu * beta must be more than 1")
 
-        self.heuristic = heuristic
         self.epsilon = epsilon
         self.mu = mu
-        if self.heuristic:
-            if not (0 < alpha < 1):
-                raise ValueError("alpha must be in range ]0,1[")
-            # later set epsilon to alpha * min DBSCAN cluster distance and mu to average number in epsilon range,
-            # but need initial values for DBSCAN
 
         self.beta = beta
         self.l = l
@@ -54,42 +59,30 @@ class DenStream:
 
         self.fading_time = math.ceil(1 / l * math.log((beta * mu / (beta * mu - 1)), b))
 
-        print(self.fading_time)
+        self.data_storage = []
+        self.assignment_id = []
+
+        #print(self.fading_time)
 
     def initialization(self):
-        if self.heuristic:
-            dbscan = DBSCAN(eps=self.epsilon, min_samples=self.mu)
-            clustering = dbscan.fit_predict(self.init_storage)
-            non_noise = np.where(clustering != -1)[0]
-            #print(clustering)
-            #print(non_noise)
-            if len(np.unique(clustering[non_noise])) > 1:  # heuristic doesn't work for only one cluster
-                closest_dist = np.inf
-                for i in non_noise:
-                    cluster_id = clustering[i]
-                    other_cluster_ids = np.where(clustering != cluster_id)[0]
-                    for j in other_cluster_ids:
-                        if j in non_noise:
-                            dist = utils.distance_calc(self.init_storage[i], self.init_storage[j],
-                                                       dist=self.distance)
-                            if dist < closest_dist:
-                                closest_dist = dist
-                self.epsilon = closest_dist
         # DBSCAN not needed for actual intialization, just range NNs
         _, eps_nns = NearestNeighbors(radius=self.epsilon).fit(self.init_storage).radius_neighbors(
             self.init_storage, radius=self.epsilon)
-        # print(eps_nns)
+
+        #dist_nn2, _ = NearestNeighbors(radius=self.epsilon, n_neighbors=2).fit(self.init_storage).kneighbors(self.init_storage, return_distance=True)
+        ##print(dist_nn2)
+        #
+
+        # print(eps_nns)f
         indices = list(range(len(self.init_storage)))
         sizes = {}
         eps_nns_list = []
+        self.assignment_id = [-1] * len(self.data_storage)
         for i in range(len(eps_nns)):
             sizes[i] = len(eps_nns[i])
             eps_nns_list.append(sorted(eps_nns[i].tolist()))
-        if self.heuristic:
-            cluster_eps_nn_sizes = np.array(list(sizes.values()))[non_noise]
-            self.mu = np.floor(np.mean(cluster_eps_nn_sizes))
-            if self.mu * self.beta < 1:
-                self.beta = 1.0001 / self.mu
+
+        #print(sizes)
 
         #print(sizes)
         max_nn = max(sizes.values())
@@ -97,6 +90,7 @@ class DenStream:
         while (max_nn > self.beta * self.mu):
             mc_instances = []
             mc_timestamps = []
+            mc_indices = []
             for i in range(len(eps_nns)):
                 if len(eps_nns_list[i]) == max_nn:
                     cur_nns = copy(eps_nns_list[i])
@@ -104,6 +98,7 @@ class DenStream:
                     # print(indices)
                     for nn in cur_nns:
                         mc_instances.append(self.init_storage[nn])
+                        mc_indices.append(nn)
                         mc_timestamps.append(self.init_timestamps[nn])
                         for nn_nn in copy(eps_nns_list[nn]):
                             # print("remove", nn, "in", nn_nn)
@@ -114,11 +109,16 @@ class DenStream:
                                 eps_nns_list[nn].remove(nn_nn)
                                 sizes[nn] -= 1
                         indices.remove(nn)
-                    new_mc = self.make_mc(mc_instances[0], mc_timestamps[0])
-                    for i in range(1, len(mc_instances)):
-                        instance = mc_instances[i]
+                    new_mc = self.make_mc(mc_instances[0], mc_timestamps[0], mc_indices[0])
+                    new_mc_id = new_mc.mc_id
+                    self.assignment_id[mc_indices[0]] = new_mc_id
+                    for j in range(1, len(mc_instances)):
+                        instance = mc_instances[j]
+                        assert np.allclose(instance, self.data_storage[mc_indices[j]])
                         cf1, cf2, w = instance_to_denstream_features(instance)
-                        new_mc.insert(cf1, cf2, w, instance, mc_timestamps[i])
+                        new_mc.insert(cf1, cf2, w, instance, mc_timestamps[j], mc_indices[j])
+                        assert self.assignment_id[mc_indices[j]] == -1
+                        self.assignment_id[mc_indices[j]] = new_mc_id
                     if new_mc.status == "outlier":
                         self.omcs[new_mc.mc_id] = new_mc
                         self.mc_pos[new_mc.mc_id] = new_mc.mean
@@ -138,6 +138,8 @@ class DenStream:
         event_log = ""
         x = np.array(x)
 
+        self.data_storage.append(x)
+        assert self.d_ctr == len(self.data_storage) - 1
         if not self.initialized:
             if len(self.init_storage) < self.init_num:
                 self.init_storage.append(x)
@@ -149,20 +151,33 @@ class DenStream:
                 return -1, "initialization;"
         else:
             nn_pmc = self.find_closest_mc(x, True)
-            if nn_pmc is None or not nn_pmc.potentially_insert(x, self.t):
+
+            can_pmc_insert = False
+            pmc_boundary = None
+            if nn_pmc is not None:
+                can_pmc_insert, pmc_boundary = nn_pmc.potentially_insert(x, self.d_ctr, self.t)
+            if not can_pmc_insert:
                 nn_omc = self.find_closest_mc(x, False)
-                if nn_omc is None or not nn_omc.potentially_insert(x, self.t):
-                    new_omc = self.make_mc(x, self.t)
+
+                can_omc_insert = False
+                omc_boundary = None
+                if nn_omc is not None:
+                    can_omc_insert, omc_boundary = nn_omc.potentially_insert(x, self.d_ctr, self.t)
+
+                if not can_omc_insert:
+                    new_omc = self.make_mc(x, self.t, self.d_ctr)
                     new_omc_id = new_omc.mc_id
                     self.omcs[new_omc_id] = new_omc
                     mc_id = new_omc_id
                     self.update_mc_pos(new_omc)
+                    self.assignment_id.append(mc_id)
                     event_log += "new O" + str(new_omc_id) + ";"
                 else:
                     nn_omc_id = nn_omc.mc_id
                     mc_id = nn_omc_id
                     self.update_mc_pos(nn_omc)
-                    event_log += f"insert O{nn_omc_id} ({nn_omc.get_radius()});"
+                    self.assignment_id.append(mc_id)
+                    event_log += f"insert O{nn_omc_id} ({omc_boundary});"
                     nn_omc.calc_status(self.t)
                     if nn_omc.status != "outlier":
                         self.pmcs[nn_omc_id] = self.omcs.pop(nn_omc_id)
@@ -170,9 +185,11 @@ class DenStream:
             else:
                 mc_id = nn_pmc.mc_id
                 self.update_mc_pos(nn_pmc)
-                event_log += f"insert P{mc_id} ({nn_pmc.get_radius()});"
+                event_log += f"insert P{mc_id} ({pmc_boundary});"
+                self.assignment_id.append(mc_id)
+        assert len(self.assignment_id) == len(self.data_storage)
         if self.t % self.fading_time == 0:
-            if self.stream_speed is None or self.d_ctr % self.stream_speed == 0:
+            if self.stream_speed is None or (self.d_ctr + 1) % self.stream_speed == 0:
                 #print("check time")
                 del_pmc_ids = []
                 for pmc_id, pmc in self.pmcs.items():
@@ -229,14 +246,14 @@ class DenStream:
             event_logs.append(event_log)
         return mc_ids, event_logs
 
-    def make_mc(self, instance, timestamp, mc_id=None):
+    def make_mc(self, instance, timestamp, index, mc_id=None):
         if mc_id is None:
             mc_id = self.mc_id
         assert mc_id not in self.omcs.keys()
         assert mc_id not in self.pmcs.keys()
         # only one instance -> full weight
-        cf1, cf2, w = instance_to_denstream_features(instance)
-        mc = DenStreamMicroCluster(handler=self, mc_id=mc_id, cf1=cf1, cf2=cf2, w=w, timestamp=timestamp, instance=instance, epsilon=self.epsilon, beta=self.beta, mu=self.mu,
+        mc = DenStreamMicroCluster(handler=self, mc_id=mc_id, timestamp=timestamp, instance=instance, index=index,
+                                   epsilon=self.epsilon, beta=self.beta, mu=self.mu,
                                    l=self.l, b=self.b, dist=self.distance, boundary_type=self.boundary_type)
         self.mc_id += 1
         return mc
@@ -246,17 +263,17 @@ class DenStream:
 
 
 class DenStreamMicroCluster:
-    def __init__(self, handler, mc_id, cf1, cf2, w, timestamp, instance, epsilon, beta, mu, l, b, dist, boundary_type):
+    def __init__(self, handler, mc_id, instance, timestamp, index, epsilon, beta, mu, l, b, dist, boundary_type):
+        self.cf1, self.cf2, self.w = instance_to_denstream_features(instance)
         self.mc_id = mc_id
-        self.cf1 = deepcopy(cf1)
-        self.cf2 = deepcopy(cf2)
         self.timestamp = timestamp
         self.creation_timestamp = timestamp
         self.dist_sum = 0
         self.max_dist = 0
-        self.w = w
         self.xi = 1
-        self.mc_data = [instance]
+        self.mc_data_indices = [index]
+        self.mc_data_ts = [timestamp]
+        self.mc_data_weights = [float(self.w)]
         self.count = 1
 
         # hyperparameters
@@ -280,6 +297,12 @@ class DenStreamMicroCluster:
         #print(self.cf1)
         self.mean = np.array(self.cf1) / self.w
 
+        self.growth = 0.001
+        if boundary_type == "update_weight_min":
+            self.weight_update_bound = 0.001
+        else:
+            self.weight_update_bound = epsilon
+
     def calc_status(self, timestamp):
         if timestamp > self.timestamp:
             dcf_1 = self.b ** (-self.l * (timestamp - self.timestamp))
@@ -287,6 +310,7 @@ class DenStreamMicroCluster:
                 self.cf1[d] = dcf_1 * self.cf1[d]
                 self.cf2[d] = dcf_1 * self.cf2[d]
             self.w = dcf_1 * self.w
+            self.mc_data_weights = (np.array(self.mc_data_weights) * dcf_1).tolist()
             self.timestamp = timestamp
             self.calc_xi()
         if self.w >= self.mu:
@@ -314,9 +338,12 @@ class DenStreamMicroCluster:
         dic['b'] = self.b
         dic['status'] = self.status
         dic['xi'] = self.xi
+        dic['mc_data_indices'] = self.mc_data_indices
+        dic['mc_data_ts'] = self.mc_data_ts
+        dic['mc_data_weights'] = self.mc_data_weights
         return dic
 
-    def potentially_insert(self, instance, timestamp2):
+    def potentially_insert(self, instance, index, timestamp2):
         max_ts = max(self.timestamp, timestamp2)
         dcf_1 = self.b ** (-self.l * (max_ts - self.timestamp))
         dcf_2 = self.b ** (-self.l * (max_ts - timestamp2))
@@ -328,11 +355,44 @@ class DenStreamMicroCluster:
             cf1_test.append(dcf_1 * self.cf1[d] + dcf_2 * cf12[d])
             cf2_test.append(dcf_1 * self.cf2[d] + dcf_2 * cf22[d])
         w_test = dcf_1 * self.w + dcf_2 * w2
+        mc_data_indices_test = copy(self.mc_data_indices)
+        mc_data_indices_test.append(index)
+        mc_data_ts_test = copy(self.mc_data_ts)
+        mc_data_ts_test.append(timestamp2)
+        if max_ts > self.timestamp:
+            mc_data_weights_test = (np.array(self.mc_data_weights) * dcf_1).tolist()
+        else:
+            mc_data_weights_test = copy(self.mc_data_weights)
+        mc_data_weights_test.append(dcf_2)
         instance_dist = utils.distance_calc(instance, self.mean, self.dist)
         dist_sum_test = dcf_1 * self.dist_sum + dcf_2 * instance_dist
         max_dist_test = max(self.max_dist, instance_dist)
 
-        radius_test = self.get_potential_radius(cf1_test=cf1_test, cf2_test=cf2_test, w_test=w_test, dist_sum_test=dist_sum_test, max_dist_test=max_dist_test, instance=instance)
+        #print(dcf_1, "*", self.dist_sum, "/", self.w, "=", self.dist_sum/self.w, "|", dcf_2, "*", instance_dist, "=", dist_sum_test, "/", w_test, "=", dist_sum_test/w_test)
+
+        if self.boundary_type == "latest_max_post" or self.boundary_type == "latest_avg_post":
+            instance_dist2 = utils.distance_calc(instance, np.array(cf1_test) / w_test, self.dist)
+            max_dist_test = max(self.max_dist, instance_dist2)
+            dist_sum_test = dcf_1 * self.dist_sum + dcf_2 * instance_dist2
+
+        if self.boundary_type == "update_weight" or self.boundary_type == "update_weight_min":
+            instance_dist2 = utils.distance_calc(instance, np.array(cf1_test) / w_test, self.dist)
+            weight_update_bound_test = max(self.growth, self.weight_update_bound + (
+                        ((2 * instance_dist2 / self.weight_update_bound) - 1) * self.growth))
+            #print(self.weight_update_bound, weight_update_bound_test)
+        else:
+            weight_update_bound_test = None
+
+        #print(self.timestamp, timestamp2, mc_data_ts_test)
+
+        #weights_alt = [self.b ** (-self.l * (max_ts-np.array(mc_data_ts_test)))]
+        # print(mc_data_weights_test)
+        # print(weights_alt)
+
+        radius_test = self.get_potential_radius(cf1_test=cf1_test, cf2_test=cf2_test, w_test=w_test,
+                                                weight_update_bound=weight_update_bound_test,
+                                                dist_sum_test=dist_sum_test, max_dist_test=max_dist_test,
+                                                indices_test=mc_data_indices_test, weights_test=mc_data_weights_test)
         if radius_test <= self.epsilon:
             self.cf1 = cf1_test
             self.cf2 = cf2_test
@@ -341,14 +401,23 @@ class DenStreamMicroCluster:
             self.calc_xi()
             self.mean = np.array(self.cf1) / self.w
             self.calc_status(max_ts)
-            self.mc_data.append(instance)
             self.count += 1
-            assert(self.count == len(self.mc_data))
-            return True
+            self.mc_data_indices = mc_data_indices_test
+            self.mc_data_ts = mc_data_ts_test
+            self.mc_data_weights = mc_data_weights_test
+            self.dist_sum = dist_sum_test
+            self.max_dist = max_dist_test
+            self.weight_update_bound = weight_update_bound_test
+            assert (self.count == len(self.mc_data_indices))
+            return True, radius_test
         else:
-            return False
+            return False, radius_test
+
 
     def get_radius(self):
+        return self.get_boundary(self.boundary_type)
+
+    def get_boundary(self, boundary_type):
         if self.count <= 1:
             return 0
         elif self.count > 1:
@@ -358,8 +427,12 @@ class DenStreamMicroCluster:
             n = self.w
             dist_sum = self.dist_sum
             max_dist = self.max_dist
-            data = np.array(self.mc_data)
-            radius = get_boundary(self.boundary_type, direction="expansive", mc_id=self.mc_id, cf2=cf2, cf1=cf1, n=n, data=data, mc_pos=mc_pos, eps=self.epsilon, dist_sum=dist_sum, max_dist=max_dist, bypass=False, distance=self.dist)
+
+            data = np.array(self.handler.data_storage)[np.array(self.mc_data_indices)]
+            radius = get_boundary(boundary_type, direction="expansive", mc_id=self.mc_id, cf2=cf2, cf1=cf1, n=n,
+                                  data=data, mc_pos=mc_pos, eps=self.epsilon, dist_sum=dist_sum, max_dist=max_dist,
+                                  weights=self.mc_data_weights, weight_update=self.weight_update_bound, bypass=False,
+                                  distance=self.dist)
             # https://stackoverflow.com/questions/944700/how-to-check-for-nan-values
             if radius < 0 or math.isnan(radius):
                 return 0
@@ -368,23 +441,35 @@ class DenStreamMicroCluster:
         else:
             raise ValueError("Negative Count")
 
-    def get_potential_radius(self, cf1_test, cf2_test, w_test, dist_sum_test, max_dist_test, instance):
+    def get_potential_radius(self, cf1_test, cf2_test, w_test, dist_sum_test, max_dist_test, indices_test, weights_test,
+                             weight_update_bound):
         cf1_test = np.array(cf1_test)
         cf2_test = np.array(cf2_test)
         mc_pos_test = deepcopy(self.handler.mc_pos)
         mc_pos_test[self.mc_id] = cf1_test / w_test
-        data_test = deepcopy(self.mc_data)
-        data_test.append(instance)
-        data_test = np.array(data_test)
-        potential_radius = get_boundary(self.boundary_type, direction="expansive", mc_id=self.mc_id, cf2=cf2_test, cf1=cf1_test, n=w_test, eps=self.epsilon, data=data_test, mc_pos=mc_pos_test,
-                            dist_sum=dist_sum_test, max_dist=max_dist_test, bypass=False, distance=self.dist)
+        data_test = np.array(self.handler.data_storage)[np.array(indices_test)]
+
+        #print(cf1_test)
+        #print(w_test)
+        #print(data_test)
+        #print(weights_test)
+
+        mean_data = np.average(a=data_test, weights=weights_test, axis=0)
+        #print(mean_data, cf1_test/w_test)
+        assert (np.allclose(mean_data, cf1_test / w_test))
+
+        potential_radius = get_boundary(self.boundary_type, direction="expansive", mc_id=self.mc_id, cf2=cf2_test,
+                                        cf1=cf1_test, n=w_test, eps=self.epsilon, data=data_test, mc_pos=mc_pos_test,
+                                        weights=weights_test, dist_sum=dist_sum_test, max_dist=max_dist_test,
+                                        weight_update=weight_update_bound,
+                                        bypass=False, distance=self.dist)
         #https://stackoverflow.com/questions/944700/how-to-check-for-nan-values
         if potential_radius < 0 or math.isnan(potential_radius):
             return 0
         else:
             return potential_radius
 
-    def insert(self, cf12, cf22, w2, instance, timestamp2):
+    def insert(self, cf12, cf22, w2, instance, timestamp2, index):
         max_ts = max(self.timestamp, timestamp2)
         dcf_1 = self.b ** (-self.l * (max_ts - self.timestamp))
         dcf_2 = self.b ** (-self.l * (max_ts - timestamp2))
@@ -393,13 +478,29 @@ class DenStreamMicroCluster:
             self.cf1[d] = dcf_1 * self.cf1[d] + dcf_2 * cf12[d]
             self.cf2[d] = dcf_1 * self.cf2[d] + dcf_2 * cf22[d]
         self.w = dcf_1 * self.w + dcf_2 * w2
+        if max_ts > self.timestamp:
+            self.mc_data_weights = (np.array(self.mc_data_weights) * dcf_1).tolist()
 
         instance_dist = utils.distance_calc(instance, self.mean, self.dist)
         self.dist_sum = dcf_1 * self.dist_sum + dcf_2 * instance_dist
         self.max_dist = max(self.max_dist, instance_dist)
 
+        if self.boundary_type == "latest_max_post" or self.boundary_type == "latest_avg_post":
+            instance_dist2 = utils.distance_calc(instance, np.array(self.cf1) / self.w, self.dist)
+            self.max_dist = max(self.max_dist, instance_dist2)
+            self.dist_sum = dcf_1 * self.dist_sum + dcf_2 * instance_dist2
+
+        if self.boundary_type == "update_weight" or self.boundary_type == "update_weight_min":
+            instance_dist2 = utils.distance_calc(instance, np.array(self.cf1) / self.w, self.dist)
+            self.weight_update_bound = max(self.growth, self.weight_update_bound + (
+                        ((2 * instance_dist2 / self.weight_update_bound) - 1) * self.growth))
+        else:
+            self.weight_update_bound = None
+
         self.timestamp = max_ts
-        self.mc_data.append(instance)
+        self.mc_data_indices.append(index)
+        self.mc_data_ts.append(timestamp2)
+        self.mc_data_weights.append(dcf_2)
         self.count += 1
 
         self.calc_stats()
@@ -416,6 +517,7 @@ class DenStreamMicroCluster:
     def __str__(self):
         return str(self.get_dict())
 
+
 def instance_to_denstream_features(instance):
     cf1 = []
     cf2 = []
@@ -430,11 +532,13 @@ import matplotlib.pyplot as plt
 import matplotlib.patches as ptc
 
 if __name__ == "__main__":
+    np.set_printoptions(legacy="1.25", precision=10)
     ds = "complex9"
     stream, labels = load_data(ds)
     ts = list(range(len(stream)))
     print(stream.shape)
-    denstream = DenStream(epsilon=0.08, mu=10, init_num=100, heuristic=False, stream_speed=100, boundary_type="normed_features")
+    denstream = DenStream(epsilon=0.08, mu=10, init_num=100, heuristic=False, stream_speed=100,
+                          boundary_type="normed_deviation")
     # assign, report = denstream.learn(stream, ts)
     # pmcs, omcs = denstream.get_summary()
     # print(len(pmcs), len(omcs))
@@ -445,13 +549,23 @@ if __name__ == "__main__":
     #     omc.calc_status(omc.timestamp)
     #     print(omc)
     # print(report)
-    make_fig = True
+    make_fig = False
     for i in range(len(stream)):
         nmc_id, event_log = denstream.learn_one(stream[i], ts[i])
         print(i, event_log)
         summaries = denstream.get_summary()
         pmcs = summaries["pmcs"]
         omcs = summaries["omcs"]
+        #print([str(pmc) for pmc in pmcs.values()])
+        #print([str(omc) for omc in omcs.values()])
+        assignments = denstream.assignment_id
+        for j in range(len(assignments)):
+            if assignments[j] in omcs.keys():
+                assert j in omcs[assignments[j]].mc_data_indices
+            elif assignments[j] in pmcs.keys():
+                assert j in pmcs[assignments[j]].mc_data_indices
+
+        print(denstream.assignment_id)
         if i > 100 and make_fig:
             insert_id = None
             if "insert" in event_log:
@@ -464,7 +578,8 @@ if __name__ == "__main__":
             batch_start = max(0, i + 1 - 500)
             for mc_id, mc in pmcs.items():
                 #print(mc.mean)
-                mc_patch = ptc.Circle((float(mc.mean[0]), float(mc.mean[1])), mc.get_radius(), alpha=0.4, color="lightgrey")
+                mc_patch = ptc.Circle((float(mc.mean[0]), float(mc.mean[1])), mc.get_radius(), alpha=0.4,
+                                      color="lightgrey")
                 plt.scatter(x=mc.mean[0], y=mc.mean[1], c="orange", alpha=1, s=100)
                 plt.gca().add_patch(mc_patch)
                 if insert_id is not None:
@@ -472,7 +587,8 @@ if __name__ == "__main__":
                         plt.scatter(x=mc.mean[0], y=mc.mean[1], c="pink", alpha=1, marker="x", s=150)
             for mc_id, mc in omcs.items():
                 #print(mc.mean)
-                mc_patch = ptc.Circle((float(mc.mean[0]), float(mc.mean[1])), mc.get_radius(), alpha=0.4, color="darkgrey")
+                mc_patch = ptc.Circle((float(mc.mean[0]), float(mc.mean[1])), mc.get_radius(), alpha=0.4,
+                                      color="darkgrey")
                 plt.scatter(x=mc.mean[0], y=mc.mean[1], c="blue", alpha=1, s=100)
                 plt.gca().add_patch(mc_patch)
                 if insert_id is not None:
