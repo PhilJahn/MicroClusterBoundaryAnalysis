@@ -229,21 +229,18 @@ def process_mc_population(data_name, storage, mc_num):
 
     avgs = {}
 
-    avgs["complex9_10"] = 0.10281959834313914
     avgs["pendigits_10"] = 0.6309152585800631
     avgs["har_10"] = 1.8559420642042803
     avgs["electricity_10"] = 0.18557032029347095
     avgs["adult_10"] = 1.520333820927416
     avgs["kddcup100k_10"] = 0.2072422610531228
 
-    avgs["complex9_5"] = 0.15259412907890585
     avgs["pendigits_5"] = 0.7861185662573061
     avgs["har_5"] = 2.03865057439487
     avgs["electricity_5"] = 0.25258997194669247
     avgs["adult_5"] = 1.6391918795828535
     avgs["kddcup100k_5"] = 0.2632375219259396
 
-    avgs["complex9_25"] = 0.05504716069618273
     avgs["pendigits_25"] = 0.4922866918315205
     avgs["har_25"] = 1.6500463964979664
     avgs["electricity_25"] = 0.12570351405006883
@@ -385,24 +382,5 @@ if __name__ == "__main__":
     np.save(f"population_results/diffs_{args.ds}_{args.batch_size}_{args.mc_num}_{args.seed}.npy", diffs)
 
     print("done")
-
-
-    # xnames = ["ring", "filled", "point", "long", "long_angle", "bone", "multi", "lopside", "square"]
-    # for xname in xnames:
-    #     X = make_exemplar(xname, 1000, seed=1)
-    #     print(xname)
-    #     #print(X)
-    #     mean = np.mean(X, axis=0)
-    #     std = np.std(X, axis=0)
-    #     dists = utils.distance_calc(mean, X, "euclidean")
-    #     radius = max(dists)
-    #     mean_dist = np.mean(dists)
-    #     print("mean:", mean, ", std:", std, ", radius:", radius, ", mean_dist:", mean_dist, ", size:", len(X))
-    #     plt.figure(figsize=(8,8))
-    #     plt.scatter(x=X[:,0], y=X[:,1], alpha=1)
-    #     plt.xlim([-0.2,1.2])
-    #     plt.ylim([-0.2,1.2])
-    #     plt.show()
-    #     plt.close()
 
 

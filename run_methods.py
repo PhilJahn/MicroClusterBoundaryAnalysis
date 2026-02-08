@@ -19,7 +19,7 @@ from offline_handler import get_batch_assignment, get_clustering_assignment, get
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser()
-    parser.add_argument('--ds', default="kddcup100k", type=str, help='Dataset')
+    parser.add_argument('--ds', default="pendigits", type=str, help='Dataset')
     parser.add_argument('--online', default="denstream", type=str, help='Online Method')
     parser.add_argument('--batch', default=1000, type=int, help='Batch Size for Stream Evaluation')
     parser.add_argument('--init_size', default=1000, type=int, help='Initialization Size/Speed')

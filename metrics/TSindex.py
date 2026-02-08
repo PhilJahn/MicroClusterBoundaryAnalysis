@@ -5,7 +5,7 @@ import pandas as pd
 from scipy.spatial import distance
 from scipy.stats import median_abs_deviation
 
-#originally from github.com/CN-TU/py-temporal-silhouette, GPL-3.0 license
+#originally from https://github.com/CN-TU/py-temporal-silhouette, GPL-3.0 license, Félix Iglesias
 
 def temp_centroid_coherence(X):
     A, B = X[1:, :], X[:-1, :]
