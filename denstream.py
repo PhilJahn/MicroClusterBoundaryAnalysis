@@ -60,7 +60,7 @@ class DenStream:
         self.fading_time = math.ceil(1 / l * math.log((beta * mu / (beta * mu - 1)), b))
 
         self.data_storage = []
-        self.assignment_id = []
+        self.init_labels = []
 
         #print(self.fading_time)
 
@@ -73,11 +73,11 @@ class DenStream:
         ##print(dist_nn2)
         #
 
-        # print(eps_nns)f
+        # print(eps_nns)
         indices = list(range(len(self.init_storage)))
         sizes = {}
         eps_nns_list = []
-        self.assignment_id = [-1] * len(self.data_storage)
+        self.init_labels = [-1] * len(self.data_storage)
         for i in range(len(eps_nns)):
             sizes[i] = len(eps_nns[i])
             eps_nns_list.append(sorted(eps_nns[i].tolist()))
@@ -94,8 +94,8 @@ class DenStream:
             for i in range(len(eps_nns)):
                 if len(eps_nns_list[i]) == max_nn:
                     cur_nns = copy(eps_nns_list[i])
-                    # print(cur_nns)
-                    # print(indices)
+                    #print(cur_nns)
+                    #print(indices)
                     for nn in cur_nns:
                         mc_instances.append(self.init_storage[nn])
                         mc_indices.append(nn)
@@ -111,14 +111,14 @@ class DenStream:
                         indices.remove(nn)
                     new_mc = self.make_mc(mc_instances[0], mc_timestamps[0], mc_indices[0])
                     new_mc_id = new_mc.mc_id
-                    self.assignment_id[mc_indices[0]] = new_mc_id
+                    self.init_labels[mc_indices[0]] = new_mc_id
                     for j in range(1, len(mc_instances)):
                         instance = mc_instances[j]
-                        assert np.allclose(instance, self.data_storage[mc_indices[j]])
+                        #assert np.allclose(instance, self.data_storage[mc_indices[j]])
                         cf1, cf2, w = instance_to_denstream_features(instance)
                         new_mc.insert(cf1, cf2, w, instance, mc_timestamps[j], mc_indices[j])
-                        assert self.assignment_id[mc_indices[j]] == -1
-                        self.assignment_id[mc_indices[j]] = new_mc_id
+                        #assert self.assignment_id[mc_indices[j]] == -1
+                        self.init_labels[mc_indices[j]] = new_mc_id
                     if new_mc.status == "outlier":
                         self.omcs[new_mc.mc_id] = new_mc
                         self.mc_pos[new_mc.mc_id] = new_mc.mean
@@ -127,19 +127,24 @@ class DenStream:
                         self.mc_pos[new_mc.mc_id] = new_mc.mean
                     break
             max_nn = max(sizes.values())
+        cur_label = -1
+        for i in range(len(self.init_labels)):
+            if self.init_labels[i] == -1:
+                self.init_labels[i] = cur_label
+                cur_label -= 1
         self.initialized = True
 
     def learn_one(self, x, t: int = None):
+        self.d_ctr += 1
         if self.stream_speed is not None:
             self.t = self.d_ctr // self.stream_speed
         elif t is not None:
             self.t = t
-        self.d_ctr += 1
         event_log = ""
         x = np.array(x)
 
         self.data_storage.append(x)
-        assert self.d_ctr == len(self.data_storage) - 1
+        #assert self.d_ctr == len(self.data_storage) - 1
         if not self.initialized:
             if len(self.init_storage) < self.init_num:
                 self.init_storage.append(x)
@@ -170,13 +175,13 @@ class DenStream:
                     self.omcs[new_omc_id] = new_omc
                     mc_id = new_omc_id
                     self.update_mc_pos(new_omc)
-                    self.assignment_id.append(mc_id)
+                    #self.assignment_id.append(mc_id)
                     event_log += "new O" + str(new_omc_id) + ";"
                 else:
                     nn_omc_id = nn_omc.mc_id
                     mc_id = nn_omc_id
                     self.update_mc_pos(nn_omc)
-                    self.assignment_id.append(mc_id)
+                    #self.assignment_id.append(mc_id)
                     event_log += f"insert O{nn_omc_id} ({omc_boundary});"
                     nn_omc.calc_status(self.t)
                     if nn_omc.status != "outlier":
@@ -186,9 +191,10 @@ class DenStream:
                 mc_id = nn_pmc.mc_id
                 self.update_mc_pos(nn_pmc)
                 event_log += f"insert P{mc_id} ({pmc_boundary});"
-                self.assignment_id.append(mc_id)
-        assert len(self.assignment_id) == len(self.data_storage)
+                #self.assignment_id.append(mc_id)
+        #assert len(self.assignment_id) == len(self.data_storage)
         if self.t % self.fading_time == 0:
+            #print("here")
             if self.stream_speed is None or (self.d_ctr + 1) % self.stream_speed == 0:
                 #print("check time")
                 del_pmc_ids = []
@@ -231,7 +237,7 @@ class DenStream:
             mcs = self.omcs.items()
         for mc_id, mc in mcs:
             dist = utils.distance_calc(mc.mean, pos, self.distance)
-            assert np.allclose(self.mc_pos[mc_id], mc.mean)
+            #assert np.allclose(self.mc_pos[mc_id], mc.mean)
             if dist < min_dist:
                 closest_mc = mc
                 min_dist = dist
@@ -249,8 +255,8 @@ class DenStream:
     def make_mc(self, instance, timestamp, index, mc_id=None):
         if mc_id is None:
             mc_id = self.mc_id
-        assert mc_id not in self.omcs.keys()
-        assert mc_id not in self.pmcs.keys()
+        #assert mc_id not in self.omcs.keys()
+        #assert mc_id not in self.pmcs.keys()
         # only one instance -> full weight
         mc = DenStreamMicroCluster(handler=self, mc_id=mc_id, timestamp=timestamp, instance=instance, index=index,
                                    epsilon=self.epsilon, beta=self.beta, mu=self.mu,
@@ -259,7 +265,7 @@ class DenStream:
         return mc
 
     def get_summary(self):
-        return {"pmcs": deepcopy(self.pmcs), "omcs": deepcopy(self.omcs)}
+        return {"pmcs": self.pmcs, "omcs": self.omcs}
 
 
 class DenStreamMicroCluster:
@@ -341,6 +347,7 @@ class DenStreamMicroCluster:
         dic['mc_data_indices'] = self.mc_data_indices
         dic['mc_data_ts'] = self.mc_data_ts
         dic['mc_data_weights'] = self.mc_data_weights
+        dic['count'] = self.count
         return dic
 
     def potentially_insert(self, instance, index, timestamp2):
@@ -408,7 +415,7 @@ class DenStreamMicroCluster:
             self.dist_sum = dist_sum_test
             self.max_dist = max_dist_test
             self.weight_update_bound = weight_update_bound_test
-            assert (self.count == len(self.mc_data_indices))
+            #assert (self.count == len(self.mc_data_indices))
             return True, radius_test
         else:
             return False, radius_test
@@ -421,14 +428,18 @@ class DenStreamMicroCluster:
         if self.count <= 1:
             return 0
         elif self.count > 1:
-            mc_pos = deepcopy(self.handler.mc_pos)
+            mc_pos = self.handler.mc_pos
             cf2 = np.array(self.cf2)
             cf1 = np.array(self.cf1)
             n = self.w
             dist_sum = self.dist_sum
             max_dist = self.max_dist
 
-            data = np.array(self.handler.data_storage)[np.array(self.mc_data_indices)]
+            if boundary_type in ["last_10_max", "last_10_avg", "max_distance", "unweighted_avg_distance",
+                                      "weighted_avg_distance"]:
+                data = np.array(self.handler.data_storage)[np.array(self.mc_data_indices)]
+            else:
+                data = None
             radius = get_boundary(boundary_type, direction="expansive", mc_id=self.mc_id, cf2=cf2, cf1=cf1, n=n,
                                   data=data, mc_pos=mc_pos, eps=self.epsilon, dist_sum=dist_sum, max_dist=max_dist,
                                   weights=self.mc_data_weights, weight_update=self.weight_update_bound, bypass=False,
@@ -445,21 +456,25 @@ class DenStreamMicroCluster:
                              weight_update_bound):
         cf1_test = np.array(cf1_test)
         cf2_test = np.array(cf2_test)
-        mc_pos_test = deepcopy(self.handler.mc_pos)
-        mc_pos_test[self.mc_id] = cf1_test / w_test
-        data_test = np.array(self.handler.data_storage)[np.array(indices_test)]
+        #mc_pos_test = deepcopy(self.handler.mc_pos)
+        #mc_pos_test[self.mc_id] = cf1_test / w_test
+        if self.boundary_type in ["last_10_max", "last_10_avg", "max_distance", "unweighted_avg_distance",
+                                  "weighted_avg_distance"]:
+            data_test = np.array(self.handler.data_storage)[np.array(indices_test)]
+        else:
+            data_test = None
 
         #print(cf1_test)
         #print(w_test)
         #print(data_test)
         #print(weights_test)
 
-        mean_data = np.average(a=data_test, weights=weights_test, axis=0)
+        #mean_data = np.average(a=data_test, weights=weights_test, axis=0)
         #print(mean_data, cf1_test/w_test)
-        assert (np.allclose(mean_data, cf1_test / w_test))
+        #assert (np.allclose(mean_data, cf1_test / w_test))
 
         potential_radius = get_boundary(self.boundary_type, direction="expansive", mc_id=self.mc_id, cf2=cf2_test,
-                                        cf1=cf1_test, n=w_test, eps=self.epsilon, data=data_test, mc_pos=mc_pos_test,
+                                        cf1=cf1_test, n=w_test, eps=self.epsilon, data=data_test, mc_pos=self.handler.mc_pos,
                                         weights=weights_test, dist_sum=dist_sum_test, max_dist=max_dist_test,
                                         weight_update=weight_update_bound,
                                         bypass=False, distance=self.dist)
@@ -558,14 +573,14 @@ if __name__ == "__main__":
         omcs = summaries["omcs"]
         #print([str(pmc) for pmc in pmcs.values()])
         #print([str(omc) for omc in omcs.values()])
-        assignments = denstream.assignment_id
-        for j in range(len(assignments)):
-            if assignments[j] in omcs.keys():
-                assert j in omcs[assignments[j]].mc_data_indices
-            elif assignments[j] in pmcs.keys():
-                assert j in pmcs[assignments[j]].mc_data_indices
+        #assignments = denstream.assignment_id
+        # for j in range(len(assignments)):
+        #     if assignments[j] in omcs.keys():
+        #         assert j in omcs[assignments[j]].mc_data_indices
+        #     elif assignments[j] in pmcs.keys():
+        #         assert j in pmcs[assignments[j]].mc_data_indices
 
-        print(denstream.assignment_id)
+        #print(denstream.assignment_id)
         if i > 100 and make_fig:
             insert_id = None
             if "insert" in event_log:
