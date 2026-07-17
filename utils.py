@@ -5,6 +5,7 @@ import itertools
 import ast
 import copy
 
+from fastdist import fastdist
 from sklearn.metrics import pairwise_distances
 
 def get_noise_labels(labels):
@@ -24,15 +25,32 @@ def get_data_properties(data_points, labels):
     return d, gt_cls_num
 
 def distance_calc(pos1, pos2, dist):
+
+    # if dist == "euclidean":
+    #     if len(pos1.shape) == 1 or len(pos2.shape) == 1:
+    #         if pos1.shape[0] * pos2.shape[0] < 250000: # numpy is faster for smaller datasets
+    #             return np.sqrt(np.sum(np.square(pos1 - pos2), axis=-1))
+    #         else:
+    #             if len(pos1.shape) == 1 and len(pos2.shape) == 1:
+    #                 return pairwise_distances(pos1.reshape(1, -1), pos2.reshape(1, -1), dist)[0][0]
+    #             elif len(pos1.shape) == 1:
+    #                 return pairwise_distances(pos1.reshape(1, -1), pos2, dist)[0]
+    #             elif len(pos2.shape) == 1:
+    #                 return pairwise_distances(pos1, pos2.reshape(1, -1), dist).flatten()
+    #     else:
+    #         if pos1.shape[0] * pos1.shape[1] * pos2.shape[0] < 250000:  # numpy is faster for smaller datasets
+    #             return np.sqrt(np.sum(np.square(pos1[:, None, :] - pos2[None, :, :]), axis=-1))
+    #         else:
+    #             return pairwise_distances(pos1, pos2, dist)
     if dist == "euclidean":
-        if len(pos1.shape) == 1:
-            return np.sqrt(np.sum(np.square(pos1 - pos2), axis=-1))
+        if len(pos1.shape) == 1 and len(pos2.shape) == 1:
+            return fastdist.euclidean(pos1, pos2)
+        elif len(pos1.shape) == 1:
+            return fastdist.vector_to_matrix_distance(pos1, pos2, fastdist.euclidean, "euclidean")
         elif len(pos2.shape) == 1:
-            return np.array([np.sqrt(np.sum(np.square(pos - pos2), axis=-1)) for pos in pos1])
+            return fastdist.vector_to_matrix_distance(pos2, pos1, fastdist.euclidean, "euclidean")
         else:
-            return np.array([[np.sqrt(np.sum(np.square(pos - post), axis=-1)) for post in pos2] for pos in pos1])
-    elif dist == "manhattan":
-        return np.sum(np.abs(pos1 - pos2), axis=-1)
+            return fastdist.matrix_to_matrix_distance(pos1, pos2, fastdist.euclidean, "euclidean")
     else:
         if len(pos1.shape) == 1 and len(pos2.shape) == 1:
             return pairwise_distances(pos1.reshape(1, -1), pos2.reshape(1, -1), dist)[0][0]
