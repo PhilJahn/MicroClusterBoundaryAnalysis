@@ -1,3 +1,4 @@
+import argparse
 import ast
 import math
 import os
@@ -43,6 +44,10 @@ boundary_name_table["inc_avgcos"] = "IADB (Cosine Dist.)"
 boundary_name_table["inc_avgman"] = "IADB (Manhattan Dist.)"
 boundary_name_table["inc_avgcheb"] = "IADB (Chebyshev Dist.)"
 
+boundary_name_table["10avgcos"] = "ADB ($|W|=10$) (Cosine Dist.)"
+boundary_name_table["10avgman"] = "ADB ($|W|=10$) (Manhattan Dist.)"
+boundary_name_table["10avgcheb"] = "ADB ($|W|=10$) (Chebyshev Dist.)"
+
 boundaries = ["average_deviation", "max_deviation", "normed_deviation", "rootd_normed_deviation",
                           "normed_features", "summed_feature", "vector", "normal_distribution",
                           "radial_normal_distribution", "cauchy_distribution",
@@ -83,35 +88,27 @@ dataset_name_table["square"] = "Square"
 dataset_name_table["multi"] = "Two Modes"
 dataset_name_table["lopside"] = "Lopsided"
 dataset_name_table["bone"] = "Bone"
+dataset_name_table["mirs"] = "MIRS"
+dataset_name_table["starlightcurves"] = "SLC"
 dataset_name_table["adult"] = "Adult"
-dataset_name_table["complex9"] = "C.-9"
-dataset_name_table["complex8"] = "C.-8"
-dataset_name_table["densired2"] = "D.-2"
-dataset_name_table["densired5"] = "D.-5"
-dataset_name_table["densired10"] = "D.-10"
-dataset_name_table["densired50"] = "D.-50"
-dataset_name_table["densired100"] = "D.-100"
 dataset_name_table["pendigits"] = "PenD."
 dataset_name_table["har"] = "HAR"
 dataset_name_table["electricity"] = "Elc."
-dataset_name_table["hyper"] = "HP"
-dataset_name_table["rbfm"] = "RBFM"
-dataset_name_table["kddcup"] = "KDD99"
-dataset_name_table["kddcup100k"] = "KDD99"
+dataset_name_table["kddcup99"] = "KDD99"
+dataset_name_table["iabrupt"] = "I.A."
 dataset_name_table["covertype"] = "Cov."
+dataset_name_table["pokerhand"] = "PH."
+dataset_name_table["sensorstream"] = "Sen."
+
 
 metric_name_table = {}
-metric_name_table["ts_score_clu"] = "TS"
-metric_name_table["cmm_alt"] = "CMM"
+metric_name_table["temporal_silhouette"] = "TS"
+metric_name_table["offline_cmm_alt"] = "CMM"
 metric_name_table["purity"] = "Prt."
-metric_name_table["mc_num"] = "MCs"
-metric_name_table["mean_difference_average"] = "Diff."
-metric_name_table["coverage_ratio"] = "CR"
-metric_name_table["mc_silhouette"] = "MCS"
-metric_name_table["assignment_batch_cmm_alt"] = "CMM"
-metric_name_table["con_dense_batch_cmm_alt"] = "CMM"
-metric_name_table["con_dense_batch_cmm"] = "CMM_old"
-metric_name_table["exceed_ratio"] = "ER"
+metric_name_table["avg_diff_median"] = "Diff."
+metric_name_table["non_one_avg_diff_median"] = "Diff."
+metric_name_table["non_one_avg_score_mean"] = "BIS (old)"
+metric_name_table["non_one_avg_max_score_mean"] = "BIS"
 
 def format_number(number, positions):
     postfix = ""
@@ -135,14 +132,14 @@ def format_number(number, positions):
 
     return f"{number:.{decimals}f}{postfix}"
 
-def population_table_maker(table_name, datasets, num_mcs):
+def population_table_maker(table_name, datasets, num_mcss, seed_nums):
     if table_name == "population":
         population_boundaries = ["norm_dev", "avg_dev", "max_dev", "dnorm_dev", "norm_feature", "sum_feature", "closest_mc_insert",
                                "fixed", "10avg", "10max", "inc_avg", "inc_max_post",
                                  "weight_update_avg", "weight_update_min"
                                ]
     elif table_name == "metrics":
-        population_boundaries = ["tavg", "inc_avg", "tavgman", "inc_avgman", "tavgcheb", "inc_avgcheb", "tavgcos", "inc_avgcos"]
+        population_boundaries = ["tavg", "inc_avg", "10avg", "tavgman", "inc_avgman", "10avgman", "tavgcheb", "inc_avgcheb", "10avgcheb", "tavgcos", "inc_avgcos", "10avgcos"]
     elif table_name == "inc_var":
         population_boundaries = ["inc_avg", "inc_avg_post", "inc_max", "inc_max_post"]
     table_diffs = {}
@@ -156,23 +153,26 @@ def population_table_maker(table_name, datasets, num_mcs):
         table_diffs_std[dset] = {}
         ds_diffs = {}
         ds_dists = {}
-        for seed in range(5):
-            try:
-                # https://stackoverflow.com/questions/66230865/load-dictionary-from-np-load
+        for i in range(len(num_mcss)):
+            num_mcs = num_mcss[i]
+            seed_count = seed_nums[i]
+            for seed in range(seed_count):
+                try:
+                    # https://stackoverflow.com/questions/66230865/load-dictionary-from-np-load
 
-                diffs = np.load(f"population_results/diffs_{dset}_1000_{num_mcs}_{seed}.npy", allow_pickle=True).item()
-                #ds_diffs.append(diffs)
-                dists = np.load(f"population_results/dists_{dset}_1000_{num_mcs}_{seed}.npy", allow_pickle=True).item()
-                #ds_dists.append(dists)
+                    diffs = np.load(f"population_results/diffs_{dset}_1000_{num_mcs}_{seed}.npy", allow_pickle=True).item()
+                    #ds_diffs.append(diffs)
+                    dists = np.load(f"population_results/dists_{dset}_1000_{num_mcs}_{seed}.npy", allow_pickle=True).item()
+                    #ds_dists.append(dists)
 
-                for boundary in diffs.keys():
-                    if boundary not in ds_diffs.keys():
-                        ds_diffs[boundary] = []
-                        ds_dists[boundary] = []
-                    ds_diffs[boundary].extend(diffs[boundary])
-                    ds_dists[boundary].extend(dists[boundary])
-            except:
-                print(f"{dset} {seed} could not be loaded")
+                    for boundary in diffs.keys():
+                        if boundary not in ds_diffs.keys():
+                            ds_diffs[boundary] = []
+                            ds_dists[boundary] = []
+                        ds_diffs[boundary].extend(diffs[boundary])
+                        ds_dists[boundary].extend(dists[boundary])
+                except:
+                    print(f"{dset} {num_mcs} {seed} could not be loaded")
 
         closest_diff = np.inf
         sec_closest_diff = np.inf
@@ -212,7 +212,7 @@ def population_table_maker(table_name, datasets, num_mcs):
     table_str += "\\label{tab:"
     table_str += table_name
     table_str += "}\n"
-    table_str += "\\begin{tabular}{r"
+    table_str += "\\resizebox{\\linewidth}{!}{\n\\begin{tabular}{r"
     for _ in datasets:
         table_str += "|cc"
     table_str += "}\n\\toprule\n"
@@ -289,7 +289,7 @@ def population_table_maker(table_name, datasets, num_mcs):
         table_str += "\\\\\n"
         print("")
     table_str += "\\bottomrule\n"
-    table_str += "\\end{tabular}\n\\end{table*}"
+    table_str += "\\end{tabular}}\n\\end{table*}"
     return table_str
 
 def exemplar_table_maker(table_name, datasets, nums):
@@ -458,14 +458,15 @@ online_desc_table = {}
 online_desc_table["clustream"] = "CluStream"
 online_desc_table["denstream"] = "DenStream"
 
-def main_table(table_type, online, metrics, boundary_functions, datasets):
+def main_table(table_type, metrics, boundary_functions, datasets, markdown):
     table_str = ""
     table_str += "\\begin{table*}\n\\caption{"
-    table_str += f"Performance of different Boundary Functions for {table_desc_table[table_type]} for {online_desc_table[online]}"
+    table_str += f"Performance of different Boundary Functions for {online_desc_table[table_type]}"
+    table_str += " (Rows with a gray background describe true extents of the micro-clusters. The best result is noted in \\textbf{bold}, the second-best is \\underline{underlined}.)"
     table_str += "}\n\\label{tab:"
-    table_str += f"{online}_{table_type}"
+    table_str += f"{table_type}_online"
     table_str += "}\n"
-    table_str += "\\begin{tabular}{r"
+    table_str += "\\resizebox{\\linewidth}{!}{\n\\begin{tabular}{r"
     for _ in datasets:
         table_str += "|"
         for _ in metrics:
@@ -486,83 +487,46 @@ def main_table(table_type, online, metrics, boundary_functions, datasets):
 
     result_store = {}
     for boundary_function in boundary_functions:
-        if boundary_function in ["normal_distribution",
-                          "radial_normal_distribution", "cauchy_distribution",
-                          "t2_distribution", "t3_distribution", "t4_distribution"]:
-            online_name = "probclustream"
-            boundary_name = boundary_function
-        elif boundary_function == "inb":
-            online_name = "inbclustream"
-            boundary_name = "normed_deviation"
-        elif boundary_function == "vector":
-            online_name = "vecclustream"
-            boundary_name = "normed_deviation"
-        else:
-            online_name = online
-            boundary_name = boundary_function
-        m = 10.0
-        eps = 0.16
-        cluster_metrics = ["ari", "nmi", "acc", "cmm", "purity", "davies_bouldin", "cmm_alt", "clunum"]
-
         for k in range(len(datasets)):
+
+
             dataset = datasets[k]
-            suffix = f"b1000_i1000_e{eps}_m{m}"
             if dataset not in result_store.keys():
                 result_store[dataset] = {}
             result_store[dataset][boundary_function] = {}
-            experiment_file_name = f"experiment_results/{dataset}_o{online_name}_bt{boundary_name}_{suffix}.txt"
-            not_exists = False
-            if os.path.exists(experiment_file_name):
-                with open(experiment_file_name, "r") as experiment_file:
-                    lines = experiment_file.readlines()
-                    if len(lines) > 0:
-                        final_line = lines[-1]
-                        final_line = final_line.split(";")
-                        if final_line[0] != "Full":
-                            not_exists = True
-                        else:
-                            results = final_line[1].replace("{","").replace("}","").split(",")
-                            metric_values = {}
-                            for i in range(len(results)):
-                                pair = results[i].replace(" ", "").replace("'","").split(":")
-                                if pair[1].replace('e','',1).replace('.','',1).replace('-','',2).isnumeric():
-                                    metric_values[pair[0]] = float(pair[1])
-                                elif pair[1] == "inf":
-                                    metric_values[pair[0]] = np.inf
-                                elif pair[1] == "nan":
-                                    metric_values[pair[0]] = np.nan
-                                else:
-                                    metric_values[pair[0]] = pair[1]
-                            for metric in metrics:
-                                if table_type == "online" and metric in cluster_metrics:
-                                    metric_prefix = "assignment_batch_"
-                                    metric_suffix = ""
-                                elif table_type == "dbscan" and metric in cluster_metrics:
-                                    metric_prefix = f"dbscan{int(eps*100)}_{m}_batch"
-                                    metric_suffix = ""
-                                elif table_type == "kmeans" and metric in cluster_metrics:
-                                    metric_prefix = f"kmeans_batch"
-                                    metric_suffix = "_mean"
-                                else:
-                                    metric_prefix = ""
-                                    metric_suffix = ""
-                                metric_str = metric_prefix + metric + metric_suffix
-                                result_store[dataset][boundary_function][metric] = metric_values[metric_str]
-                    else:
-                        not_exists = True
 
-
+            name = f"{dataset}_o{table_type}_bt{boundary_function}"
+            if table_type == "clustream":
+                suffix = "_b1000_q100_m2.0_e0.16_d1000.0"
             else:
-                not_exists = True
+                suffix = "_b1000_i1000_e0.16_m10.0"
 
-            if not_exists:
-                for metric in metrics:
-                    result_store[dataset][boundary_function][metric] = np.nan
+            experiment_name = f"{name}{suffix}"
+            online_experiment_file = f"./eval_files/{experiment_name}/online_eval_{experiment_name}_full.npy"
+            offline_experiment_file = f"./eval_files/{experiment_name}/offline_eval_{experiment_name}_full.npy"
+
+            not_exists = False
+            for metric in metrics:
+                if "offline_" in metric:
+                    if os.path.exists(offline_experiment_file):
+                        offline_evaluation = np.load(online_experiment_file, allow_pickle=True).item()
+                        metric_key = metric.replace("offline_", "")
+                        result_store[dataset][boundary_function][metric] = offline_evaluation[metric_key]
+                    else:
+                        result_store[dataset][boundary_function][metric] = np.nan
+                        print(f"{online_experiment_file} not found")
+                else:
+                    if os.path.exists(online_experiment_file):
+                        online_evaluation = np.load(online_experiment_file, allow_pickle=True).item()
+                        result_store[dataset][boundary_function][metric] = online_evaluation[metric]
+                    else:
+                        result_store[dataset][boundary_function][metric] = np.nan
+                        print(f"{online_experiment_file} not found")
     for dataset in datasets:
         result_store[dataset]["best"] = {}
         result_store[dataset]["sbest"] = {}
         for metric in metrics:
-            if metric in ["davies_bouldin", "exceed_ratio", "mean_difference_average"]:
+            if metric in ["avg_diff_median", "non_one_avg_diff_median"]:
                 result_store[dataset]["best"][metric] = np.inf
                 result_store[dataset]["sbest"][metric] = np.inf
                 for bf in boundary_functions:
@@ -571,6 +535,16 @@ def main_table(table_type, online, metrics, boundary_functions, datasets):
                             result_store[dataset]["sbest"][metric] = result_store[dataset]["best"][metric]
                             result_store[dataset]["best"][metric] = result_store[dataset][bf][metric]
                         elif result_store[dataset][bf][metric] < result_store[dataset]["sbest"][metric]:
+                            result_store[dataset]["sbest"][metric] = result_store[dataset][bf][metric]
+            elif metric in ["non_one_avg_score_mean", "non_one_avg_max_score_mean"]:
+                result_store[dataset]["best"][metric] = np.inf
+                result_store[dataset]["sbest"][metric] = np.inf
+                for bf in boundary_functions:
+                    if bf not in ["max_distance","weighted_avg_distance"]:
+                        if abs(result_store[dataset][bf][metric]) < abs(result_store[dataset]["best"][metric]):
+                            result_store[dataset]["sbest"][metric] = result_store[dataset]["best"][metric]
+                            result_store[dataset]["best"][metric] = result_store[dataset][bf][metric]
+                        elif abs(result_store[dataset][bf][metric]) < abs(result_store[dataset]["sbest"][metric]):
                             result_store[dataset]["sbest"][metric] = result_store[dataset][bf][metric]
             else:
                 result_store[dataset]["best"][metric] = -1*np.inf
@@ -588,29 +562,35 @@ def main_table(table_type, online, metrics, boundary_functions, datasets):
     table_str += "\\\\\\midrule\n"
 
     for bf in boundary_functions:
-        if bf in ["max_distance", "weighted_avg_distance"]:
+        if bf in ["max_distance", "weighted_avg_distance"] and not markdown:
             table_str += "\\cellcolor{gray!25}"
         table_str += boundary_name_table[bf]
         for dataset in datasets:
             for metric in metrics:
                 table_str += " & "
-                if bf in ["max_distance", "weighted_avg_distance"]:
+                if bf in ["max_distance", "weighted_avg_distance"] and not markdown:
                     table_str += "\\cellcolor{gray!25}"
                 value = result_store[dataset][bf][metric]
                 if value == np.inf:
                     value_str = "$\\infty$"
                 elif value == np.nan or value == float("nan") or str(value) == "nan":
-                    value_str = "-"
+                    value_str = "nan"
                 else:
                     value_str = f"{value:0.2f}"
                 needs_closure = False
                 if value == result_store[dataset]["best"][metric]:
                     if bf not in ["max_distance", "weighted_avg_distance"]:
-                        table_str += "\\textbf{"
+                        if not markdown:
+                            table_str += "\\textbf{"
+                        else:
+                            table_str += "**"
                         needs_closure = True
                 elif value == result_store[dataset]["sbest"][metric]:
                     if bf not in ["max_distance", "weighted_avg_distance"]:
-                        table_str += "\\underline{"
+                        if not markdown:
+                            table_str += "\\underline{"
+                        else:
+                            table_str += "*"
                         needs_closure = True
 
 
@@ -618,54 +598,88 @@ def main_table(table_type, online, metrics, boundary_functions, datasets):
                 table_str += value_str
 
                 if needs_closure:
-                    table_str += "}"
+                    if not markdown:
+                        table_str += "}"
+                    else:
+                        table_str += "*"
         table_str += "\\\\\n"
 
 
     table_str += "\\bottomrule\n"
-    table_str += "\\end{tabular}\n\\end{table*}"
+    table_str += "\\end{tabular}}\n\\end{table*}"
     return table_str
 
 
 if __name__ == "__main__":
-    table_type = "online"
-    table_online = "denstream"
 
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--table_type', default="denstream", type=str, help='Type of Table')
+    parser.add_argument('--markdown', default=0, type=int, help='Use Markdown')
+    args = parser.parse_args()
 
+    args.markdown = args.markdown == 1
+
+    table_type = args.table_type
+
+    if not os.path.exists("tables"):
+        os.makedirs("tables", exist_ok=True)
 
     if table_type == "exemplar":
         datasets = ["filled", "ring", "long", "long_angle", "multi", "lopside"]
         nums = [10,100]
-        output_file = open("exemplar_table.txt", "w")
+        output_file = open("tables/exemplar_table.tex", "w")
         table = exemplar_table_maker(table_type, datasets, nums)
         output_file.write(table)
     elif table_type == "population" or table_type == "metrics" or table_type == "inc_var":
-        datasets = ["har", "pendigits", "electricity", "adult", "kddcup100k"]
+        datasets = ["mirs", "starlightcurves", "pendigits", "electricity", "adult", "iabrupt", "kddcup99", "covertype"]
         #datasets = ["complex8"]
-        output_file = open("population_table.txt", "w")
-        table = population_table_maker(table_type, datasets, 10)
+        output_file = open(f"tables/{table_type}_table.tex", "w")
+        table = population_table_maker(table_type, datasets, [5, 10, 25], [10, 5, 2])
         output_file.write(table)
-    elif table_type == "online":
-        boundaries = ["max_distance",
-                      "weighted_avg_distance",
-                      "normed_deviation",
-                      "max_deviation",
-                      "average_deviation", "rootd_normed_deviation",
-                      "normed_features", "summed_feature",
-                      "closest_mc",
-                      "last_10_avg",
-                      "last_10_max",
-                      "latest_avg",
-                      #"latest_avg_post",
-                      #"latest_max",
-                      "latest_max_post",
-                      "update_weight",
-                      "update_weight_min"
-                      ]
-        datasets = ["har", "pendigits", "electricity", "adult", "kddcup100k"]
+    elif table_type in ["clustream", "denstream"]:
 
-        table_metrics = ["con_dense_batch_cmm_alt", "ts_score_clu", "mean_difference_average"]
+        table_metrics = ["purity", "temporal_silhouette", "non_one_avg_max_score_mean"]
 
-        output_file = open("main_table.txt", "w")
-        table_str = main_table(table_type, table_online, table_metrics, boundaries, datasets)
+        datasets = ["mirs", "starlightcurves", "pendigits", "electricity", "adult", "iabrupt", "kddcup99", "covertype"]
+
+        if table_type == "clustream":
+            boundaries = ["weighted_avg_distance",
+                            "max_distance",
+                          "normed_deviation",
+                          "max_deviation",
+                          "average_deviation", "rootd_normed_deviation",
+                          "normed_features", "summed_feature",
+                          "closest_mc",
+                          "eps",
+                          "last_10_avg",
+                          "last_10_max",
+                          "latest_avg",
+                          #"latest_avg_post",
+
+                          ]
+            output_file = open("tables/clustream_table.tex", "w")
+        else:
+            output_file = open("tables/denstream_table.tex", "w")
+            boundaries = ["weighted_avg_distance",
+                          "max_distance",
+                          "normed_deviation",
+                          "max_deviation",
+                          "average_deviation", "rootd_normed_deviation",
+                          "normed_features", "summed_feature",
+                          "closest_mc",
+                          "last_10_avg",
+                          "last_10_max",
+                          "latest_avg",
+                          #"latest_avg_post",
+                         # "latest_max",
+                          "latest_max_post",
+                          "update_weight",
+                          "update_weight_min"
+                          ]
+
+        table_str = main_table(table_type, table_metrics, boundaries, datasets, args.markdown)
         output_file.write(table_str)
+    else:
+        raise NotImplementedError
+    output_file.close()
+
