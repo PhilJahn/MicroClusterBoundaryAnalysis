@@ -19,30 +19,30 @@ def read_file(dsname):
         label = data[:, -1]
         return x, label
     except FileNotFoundError:
-        if dsname == "kddcup" or dsname == "kddcup100k":
+        if dsname == "kddcup99":
             data, label = sklearn.datasets.fetch_kddcup99(return_X_y =True, download_if_missing=True, data_home="./data/sklearn_download/")
+            symbolic_columns = [1,2,3,6,11,20,21]
+            continuous_columns = list(range(len(data[0])))
+            for i in symbolic_columns:
+                continuous_columns.remove(i)
+            data = data[:, continuous_columns]
+            _, label = np.unique(label, return_inverse=True)
+            return data, label
+        elif dsname == "covertype":
+            data, label = sklearn.datasets.fetch_covtype(return_X_y =True, download_if_missing=True, data_home="./data/sklearn_download/")
             _, label = np.unique(label,return_inverse=True)
-            third_uniques = dict(enumerate(np.sort(np.unique(np.array(data)[:, 2]))))
-            # from https://stackoverflow.com/questions/1031851/how-do-i-exchange-keys-with-values-in-a-dictionary
-            third_dict = dict((v, k) for k, v in third_uniques.items())
-            fourth_uniques = dict(enumerate(np.sort(np.unique(np.array(data)[:, 3]))))
-            fourth_dict = dict((v, k) for k, v in fourth_uniques.items())
-
-            for k in data:
-                if k[1] == b'tcp':
-                    k[1] = 1
-                elif k[1] == b'udp':
-                    k[1] = 2
-                elif k[1] == b'icmp':
-                    k[1] = 3
-                else:
-                    raise ValueError
-                k[2] = third_dict[k[2]]
-                k[3] = fourth_dict[k[3]]
-            if dsname == "kddcup":
-                return data, label
-            else:
-                return data[:100000], label[:100000]
+            return data, label
+        elif dsname == "pokerhand": # UCI: 10.24432/C5KW38, Robert Cattral, Franz Oppacher, licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.
+            if not os.path.exists("./data/uci_download/pokerhand_label.npy"):
+                pokerhand = fetch_ucirepo(id=158)
+                X = pokerhand.data.features.to_numpy()
+                y = pokerhand.data.targets.to_numpy()
+                np.save("./data/uci_download/pokerhand_data.npy", X)
+                np.save("./data/uci_download/pokerhand_label.npy", y)
+            X = np.load("./data/uci_download/pokerhand_data.npy", allow_pickle=True)
+            y = np.load("./data/uci_download/pokerhand_label.npy", allow_pickle=True)
+            y = y.reshape(1, len(y))[0]
+            return X, y
         elif dsname == "pendigits": # UCI: DOI:10.24432/C5MG6K, E. Alpaydin, Fevzi. Alimoglu, licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.
             if not os.path.exists("./data/uci_download/pendigits_label.npy"):
                 pendigits = fetch_ucirepo(id=81)
@@ -54,41 +54,6 @@ def read_file(dsname):
             y = np.load("./data/uci_download/pendigits_label.npy", allow_pickle=True)
             y = y.reshape(1, len(y))[0]
             return X, y
-        elif dsname == "har" or dsname == "har_new" or dsname == "har2k": # UCI: DOI:10.24432/C54S4K, Jorge Reyes-Ortiz, Davide Anguita, Alessandro Ghio, Luca Oneto, Xavier Parra, licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.
-            if not os.path.exists("./data/real_uci/HAR/HAR_data.npy"):
-                X = []
-                file = open("./data/real_uci/HAR/X_test.txt")
-                for line in file:
-                    linesplit = line.split(" ")
-                    x = []
-                    for split in linesplit:
-                        if len(split) > 0:
-                            x.append(float(split))
-                    X.append(x)
-                file = open("./data/real_uci/HAR/X_train.txt")
-                for line in file:
-                    linesplit = line.split(" ")
-                    x = []
-                    for split in linesplit:
-                        if len(split) > 0:
-                            x.append(float(split))
-                    X.append(x)
-                X = np.array(X)
-                #X_train = np.loadtxt("./data/uci/HAR/X_train.txt", delimiter=" ", skiprows=0, dtype=str)
-                y_test = np.loadtxt("./data/real_uci/HAR/y_test.txt", delimiter=" ", skiprows=0, dtype=np.int32)
-                y_train = np.loadtxt("./data/real_uci/HAR/y_train.txt", delimiter=" ", skiprows=0, dtype=np.int32)
-                y = y_test.tolist()
-                y.extend(y_train.tolist())
-                y = np.array(y).reshape(1, len(y))[0]
-                np.save("./data/real_uci/HAR/HAR_data.npy", X)
-                np.save("./data/real_uci/HAR/HAR_label.npy", y)
-            X = np.load("./data/real_uci/HAR/HAR_data.npy", allow_pickle=True)
-            y = np.load("./data/real_uci/HAR/HAR_label.npy", allow_pickle=True)
-            y = y.reshape(1, len(y))[0]
-            if dsname == "har" or dsname == "har_new":
-                return X, y
-            else:
-                return X[:2000], y[:2000]
         elif dsname == "adult":
             # UCI: DOI:10.24432/C5XW20, Barry Becker, Ronny Kohavi, licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.
             # Preprocessed: Pustozerova, A., & Schuster, V. (2024). Adult dataset preprocessed [Data set]. Zenodo. https://doi.org/10.5281/zenodo.12533514, licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.
@@ -106,13 +71,24 @@ def read_file(dsname):
                     file3.write(line)
                 file3.close()
             file = open("./data/adult/adult_full.txt", "r")
-
+        elif dsname == "starlightcurves":
+            file = open("./data/usp_download/StarLightCurves.csv", "r")
+        elif dsname == "mirs":
+            file = open("./data/usp_download/MIRS.csv", "r")
         elif dsname == "electricity":
-            if not os.path.exists("./data/capymoa_download/"):
-                os.mkdir("./data/capymoa_download/")
-            #if not os.path.exists("./data/capymoa_download/electricity.arff"):
-                #Electricity(directory="./data/capymoa_download/")
-            file = open("./data/capymoa_download/electricity.arff", "r")
+            file = open("./data/usp_download/Electricity.csv", "r")
+        elif dsname == "sensorstream":
+            file = open("./data/usp_download/SensorStream.csv", "r")
+        elif dsname == "iabrupt":
+            file = open("./data/usp_download/INSECTS abrupt_balanced.csv", "r")
+        elif dsname == "iincremental":
+            file = open("./data/usp_download/INSECTS incremental_balanced.csv", "r")
+        elif dsname == "ireocurring":
+            file = open("./data/usp_download/INSECTS incremental-reoccurring_balanced.csv", "r")
+        elif dsname == "igradual":
+            file = open("./data/usp_download/INSECTS gradual_balanced.csv", "r")
+        elif dsname == "iabruptreocurring":
+            file = open("./data/usp_download/INSECTS incremental-abrupt_balanced.csv", "r")
         else:
             raise FileNotFoundError
     x = []
@@ -131,17 +107,8 @@ def read_file(dsname):
             if dsname == "adult":
                 temp = j.pop(6) # prediction target is at position 6, move to end
                 j.append(temp)
-
-            if dsname == "kddcup":
-                k.append(float(j[0]))
-                k.append(j[1])
-                k.append(j[2])
-                k.append(j[3])
-                for i in range(4, len(j) - 1):
-                    k.append(float(j[i]))
-            else:
-                for i in range(len(j) - 1):
-                    k.append(float(j[i]))
+            for i in range(len(j) - 1):
+                k.append(float(j[i]))
             if (not j[len(j) - 1].startswith("noise") and not j[len(j) - 1].startswith("-1")):
                 clsname = j[len(j) - 1].rstrip()
                 if (clsname in dic.keys()):
@@ -176,7 +143,7 @@ def load_data(dsname, seed=0, batch=None, batch_max=None, scale=True, standard=F
     return X, y
 
 if __name__ == "__main__":
-    for dataset in ["har", "pendigits", "electricity", "adult", "kddcup100k"]:
+    for dataset in ["mirs", "starlightcurves",  "pendigits", "electricity", "adult", "iabrupt", "kddcup99", "covertype",  "pokerhand", "sensorstream",
+                    ]:
         data, label = load_data(dataset)
-        #print(data[0:40])
         print(dataset, data.shape, label.shape, len(np.unique(label)))
