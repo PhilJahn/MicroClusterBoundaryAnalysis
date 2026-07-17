@@ -1,3 +1,6 @@
+# original from https://github.com/PhilJahn/SCOPE, published under MIT License
+# Copyright (c) 2025, PhilJahn
+
 import copy
 
 import numpy as np
