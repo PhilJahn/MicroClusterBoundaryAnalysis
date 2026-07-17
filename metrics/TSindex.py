@@ -87,11 +87,20 @@ def tempsil(t, x, l, s=200, kn=200, c=1):
             if len(wnt) > 0:
                 m = find_knearest(wnt, wj[j], kn, option='nearest')
                 b[j] = dist2oc([xk[j]], x[m, :], l[m])
-                tst[j] = (b[j] - a[j]) / np.max([a[j], b[j]])
+                if np.max([a[j], b[j]]) > 0:
+                    tst[j] = (b[j] - a[j]) / np.max([a[j], b[j]])
+                else:
+                    tst[j] = -1
+                
+        #print("xk.shape[0]", xk.shape[0])
+        # if xk.shape[0] == 0:
+        #     print("xk.shape[0]", xk.shape[0])
         TCD = temp_centroid_coherence(SMA) / xk.shape[0]
         ts[i] = (1 + np.mean(tst)) * IAD * (1 - TCD) - 1
     _, card = np.unique(l, return_counts=True)
     ts2 = np.power(ts, 2) * np.sign(ts)
+    # if np.sum(card) == 0:
+    #     print("card", card)
     TS2 = np.sum(card * ts2) / np.sum(card)
     TS = np.sqrt(np.abs(TS2)) * np.sign(TS2)
     return k, ts2, TS
