@@ -1,6 +1,6 @@
 # Repository for "What Fits Within a Micro-Cluster?"
 
-This repository contains the code for the KDD 2026 submission "What Fits Within a Micro-Cluster?".
+This repository contains the code for the SIGMOD 2027 Round 3 Experimental Analysis submission "What Fits Within a Micro-Cluster?".
 
 ## DenStream / CluStream
 
