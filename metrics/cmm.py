@@ -6,9 +6,8 @@ import sklearn.neighbors as skn
 import utils
 
 # Assumes that each item only has one label -> only penalty gets max penalty out of all gt classes
-
-knh_store = {}
-knhi_store = {}
+global knh_store
+global knhi_store
 
 def get_gt_clusters(gt, x):
     gt_distributions = {}
@@ -148,6 +147,10 @@ def get_penalty(x, gt, index, true_clu, fault_clu, k):
 
 # alternate includes Hardy Kremer dissertaion / Marwan Hassani version of CMM
 def get_cmm(x, gt, clu, w, k, alternate=True):
+    global knh_store
+    knh_store = {}
+    global knhi_store
+    knhi_store = {}
     gt = np.array(gt)
     clu = np.array(clu)
     x = np.array(x)
