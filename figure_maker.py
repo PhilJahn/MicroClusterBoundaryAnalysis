@@ -36,7 +36,27 @@ def make_exemplar_figure(exemplar, num):
     plt.rcParams["font.family"] = "serif"
     plt.rcParams["font.serif"] = ["Times New Roman"]
 
-    colors = ["#006BA4", "#FF800E", "#ABABAB", "#595959", "#5F9ED1", "#C85200", "#003366", "#4d2210", "#898989", "#A2C8EC", "#FFBC79", "#CFCFCF"]
+    #colors = ["#006BA4", "#FF800E", "#ABABAB", "#595959", "#5F9ED1", "#C85200", "#003366", "#4d2210", "#898989", "#A2C8EC", "#FFBC79", "#CFCFCF"]
+
+    # https://stackoverflow.com/questions/57153428/r-plot-color-combinations-that-are-colorblind-accessible
+    # "#88CCEE", "#CC6677", "#DDCC77", "#117733", "#332288", "#AA4499", #44AA99", "#999933", "#882255", "#661100", "#6699CC", "#888888"
+
+    colors = {}
+    colors["average_distance"] = "black"
+    colors["maximum_distance"] = "lightgray"
+    colors["normed_deviation"] = "#88CCEE"
+    colors["maximum_deviation"] = "#CC6677"
+    colors["average_deviation"] = "#DDCC77"
+    colors["norm_features"] = "#117733"
+    colors["closest_mc"] = "#332288"
+    colors["fixed"] = "#AA4499"
+    colors["10_avg"] = "#44AA99"
+    colors["dnorm_deviation"] = "darkblue"
+    colors["inc_max"] = "orange"
+    colors["inc_avg"] = "#661100"
+    colors["weighted_up"] = "#6699CC"
+    colors["sum_features"] = "brown"
+    colors["vector"] = "#888888"
 
     wedge = 360/len(boundary_types)
     plt.scatter(X[:,0], X[:,1], color="black", alpha=0.5)
@@ -71,9 +91,9 @@ def make_exemplar_figure(exemplar, num):
             dist = get_weight_update_boundary(X, 0.001, 0.001)
         print(boundary, dist)
         #https://stackoverflow.com/questions/29643352/converting-hex-to-rgb-value-in-python
-        color = matplotlib.colors.to_rgb(colors[i])
+        #color = matplotlib.colors.to_rgb(colors[boundary])
         #print(color)
-        distwedge = Wedge(center, dist, theta1, theta2, width=dist, color=color, alpha=0.7)
+        distwedge = Wedge(center, dist, theta1, theta2, width=dist, color=colors[boundary], alpha=0.7)
         plt.gca().add_patch(distwedge)
     plt.tight_layout()
     plt.xlim([center[0]-0.9,center[0]+0.8])
@@ -122,32 +142,52 @@ def make_motivation_figure(boundary, num):
     plt.rcParams["font.family"] = "serif"
     plt.rcParams["font.serif"] = ["Times New Roman"]
 
+    # https://stackoverflow.com/questions/57153428/r-plot-color-combinations-that-are-colorblind-accessible
+    # "#88CCEE", "#CC6677", "#DDCC77", "#117733", "#332288", "#AA4499", #44AA99", "#999933", "#882255", "#661100", "#6699CC", "#888888"
+
+    colors = {}
+    colors["average_distance"] = "black"
+    colors["maximum_distance"] = "lightgray"
+    colors["normed_deviation"] = "#88CCEE"
+    colors["maximum_deviation"] = "#CC6677"
+    colors["average_deviation"] = "#DDCC77"
+    colors["norm_features"] = "#117733"
+    colors["closest_mc"] = "#332288"
+    colors["fixed"] = "#AA4499"
+    colors["10_avg"] = "#44AA99"
+    colors["dnorm_deviation"] = "darkblue"
+    colors["inc_max"] = "orange"
+    colors["inc_avg"] = "#661100"
+    colors["weighted_up"] = "#6699CC"
+    colors["sum_features"] = "brown"
+    colors["vector"] = "#888888"
+
 
     avg = get_unweighted_avg_distance(X, center)
     if boundary == "normed_deviation":
         dist = get_normed_deviation(cf2, cf1, w)
-        color = "green"
+        color = "#88CCEE"
     elif boundary == "maximum_deviation":
         dist = get_max_deviation(cf2, cf1, w)
-        color = "orange"
+        color = "#CC6677"
     elif boundary == "average_deviation":
         dist = get_average_deviation(cf2, cf1, w)
-        color= "brown"
+        color= "#DDCC77"
     elif boundary == "norm_features":
         dist = get_normed_feature_boundary(cf2, cf1, w)
         if math.isnan(dist):
             dist = 0
             print(get_squared_normed_feature_boundary(cf2, cf1, w))
-        color = "red"
+        color = "#117733"
     elif boundary == "10_avg":
         dist = get_unweighted_avg_distance(X[-10:], center)
-        color = "purple"
+        color = "#44AA99"
     elif boundary == "inc_avg":
         dist = get_inc_average_distance(X)
-        color = "saddlebrown"
+        color = "#661100"
     elif boundary == "weighted_up":
         dist = get_weight_update_boundary(X, 0.001, 0.001)
-        color = "pink"
+        color = "#6699CC"
 
 
     #plt.axis("equal")
@@ -172,7 +212,7 @@ def make_motivation_figure(boundary, num):
 
 
 if __name__ == "__main__":
-    figure_type = "exemplar"
+    figure_type = "motivation"
     if figure_type == "motivation":
         make_motivation_figure(boundary="vector", num=1)
         make_motivation_figure(boundary="normed_deviation", num=2)
