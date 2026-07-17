@@ -1,3 +1,4 @@
+import argparse
 import math
 
 import numpy as np
@@ -212,7 +213,11 @@ def make_motivation_figure(boundary, num):
 
 
 if __name__ == "__main__":
-    figure_type = "motivation"
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--figure_type', default="motivation", type=str, help='Figure Type')
+    args = parser.parse_args()
+
+    figure_type = args.figure_type
     if figure_type == "motivation":
         make_motivation_figure(boundary="vector", num=1)
         make_motivation_figure(boundary="normed_deviation", num=2)

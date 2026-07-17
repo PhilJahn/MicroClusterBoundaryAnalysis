@@ -8,7 +8,7 @@ from evaluate_batch import run_batch_evaluation, load_mcs, load_operations
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('--ds', default="mirs", type=str, help='Dataset')
+    parser.add_argument('--ds', default="pendigits", type=str, help='Dataset')
     parser.add_argument('--online', default="clustream", type=str, help='Online Method')
     parser.add_argument('--batch', default=1000, type=int, help='Batch Size for Stream Evaluation')
     parser.add_argument('--init_size', default=1000, type=int, help='Initialization Size/Speed')
@@ -17,7 +17,7 @@ if __name__ == "__main__":
     parser.add_argument('--mbf', default=2.0, type=float, help='MBF for CluStream')
     parser.add_argument('--max_mc', default=100, type=int, help='Maximum MC Count for CluStream')
     parser.add_argument('--delta', default=1000.0, type=float, help='Delta for CluStream')
-    parser.add_argument('--boundary_type', default='normed_deviation', type=str, help='Boundary Type')
+    parser.add_argument('--boundary_type', default='max_distance', type=str, help='Boundary Type')
     parser.add_argument('--processing', default='online', type=str, help='Boundary Type')
     args = parser.parse_args()
 

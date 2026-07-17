@@ -214,7 +214,7 @@ class WeightedUpdateReuseMC(SimpleMC):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('--boundary_type', default='weighted_update_reuse', type=str, help='Boundary Type')
+    parser.add_argument('--boundary_type', default='weighted_update', type=str, help='Boundary Type')
     parser.add_argument('--max_N', default=10, type=int, help='Maximum N of MC')
     parser.add_argument('--q', default=5, type=int, help='Number of MCs')
     parser.add_argument('--d', default=2, type=int, help='Dimensionality of data')
