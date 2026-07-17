@@ -141,7 +141,7 @@ def make_mc_population(data_name, batch_size, mc_num, seed):
         i += 1
     return storage
 
-def process_mc_population(data_name, storage, mc_num):
+def process_mc_population(data_name, storage):
     print(len(storage))
 
     dists = {}
@@ -165,16 +165,6 @@ def process_mc_population(data_name, storage, mc_num):
     dists["inc_avg_post"] = []
     dists["inc_max"] = []
     dists["inc_max_post"] = []
-
-    dists["weight_update_0.16"] = []
-    dists["weight_update_1.22"] = []
-    dists["weight_update_2.49"] = []
-    dists["weight_update_0.17"] = []
-    dists["weight_update_2.01"] = []
-    dists["weight_update_0.56"] = []
-    dists["weight_update_0.05"] = []
-    dists["weight_update_min"] = []
-
 
     dists["tavgcos"] = []
     dists["tavgman"] = []
@@ -205,15 +195,6 @@ def process_mc_population(data_name, storage, mc_num):
     diffs["inc_max"] = []
     diffs["inc_max_post"] = []
 
-    diffs["weight_update_0.16"] = []
-    diffs["weight_update_1.22"] = []
-    diffs["weight_update_2.49"] = []
-    diffs["weight_update_0.17"] = []
-    diffs["weight_update_2.01"] = []
-    diffs["weight_update_0.56"] = []
-    diffs["weight_update_0.05"] = []
-    diffs["weight_update_min"] = []
-
     diffs["tavgcos"] = []
     diffs["tavgman"] = []
     diffs["tavgcheb"] = []
@@ -221,33 +202,39 @@ def process_mc_population(data_name, storage, mc_num):
     diffs["inc_avgman"] = []
     diffs["inc_avgcheb"] = []
 
+    dists["fixed_0.16"] = []
+    diffs["fixed_0.16"] = []
 
-    diffs["fixed"] = []
     dists["fixed"] = []
+    diffs["fixed"] = []
+
+    dists["10avgcos"] = []
+    diffs["10avgcos"] = []
+    dists["10avgman"] = []
+    diffs["10avgman"] = []
+    dists["10avgcheb"] = []
+    diffs["10avgcheb"] = []
+
+    dists["weight_update_0.16"] = []
+    diffs["weight_update_0.16"] = []
     dists["weight_update_avg"] = []
     diffs["weight_update_avg"] = []
+    dists["weight_update_min"] = []
+    diffs["weight_update_min"] = []
 
     avgs = {}
 
-    avgs["pendigits_10"] = 0.6309152585800631
-    avgs["har_10"] = 1.8559420642042803
-    avgs["electricity_10"] = 0.18557032029347095
-    avgs["adult_10"] = 1.520333820927416
-    avgs["kddcup100k_10"] = 0.2072422610531228
+    avgs["mirs"] = 0.3185580259747019
+    avgs["starlightcurves"] = 1.4186704018280147
+    avgs["pendigits"] = 0.6360975370088626
+    avgs["electricity"] = 0.1879642837205453
+    avgs["adult"] = 1.5088266130963308
+    avgs["iabrupt"] = 0.343094316096496
+    avgs["kddcup99"] = 0.09057761370601075
+    avgs["covertype"] = 0.3937424190640858
 
-    avgs["pendigits_5"] = 0.7861185662573061
-    avgs["har_5"] = 2.03865057439487
-    avgs["electricity_5"] = 0.25258997194669247
-    avgs["adult_5"] = 1.6391918795828535
-    avgs["kddcup100k_5"] = 0.2632375219259396
 
-    avgs["pendigits_25"] = 0.4922866918315205
-    avgs["har_25"] = 1.6500463964979664
-    avgs["electricity_25"] = 0.12570351405006883
-    avgs["adult_25"] = 1.3661005704060614
-    avgs["kddcup100k_25"] = 0.1354993265296087
-
-    avg = avgs[data_name + "_" + str(mc_num)]
+    avg = avgs[data_name]
 
     for batch_id, batch_storage in storage.items():
         print(batch_id)
@@ -286,14 +273,9 @@ def process_mc_population(data_name, storage, mc_num):
             dists["inc_max_post"].append(get_inc_max_distance_post(mc_data))
             dists["weight_update_avg"].append(get_weight_update_boundary(mc_data, avg, 0.001))
             dists["weight_update_0.16"].append(get_weight_update_boundary(mc_data, 0.16, 0.001))
-            dists["weight_update_0.05"].append(get_weight_update_boundary(mc_data, 0.05, 0.001))
-            dists["weight_update_0.56"].append(get_weight_update_boundary(mc_data, 0.56, 0.001))
-            dists["weight_update_2.01"].append(get_weight_update_boundary(mc_data, 2.01, 0.001))
-            dists["weight_update_0.17"].append(get_weight_update_boundary(mc_data, 0.17, 0.001))
-            dists["weight_update_2.49"].append(get_weight_update_boundary(mc_data, 2.49, 0.001))
-            dists["weight_update_1.22"].append(get_weight_update_boundary(mc_data, 1.22, 0.001))
             dists["weight_update_min"].append(get_weight_update_boundary(mc_data, 0.001, 0.001))
-            closest_mc = get_boundary("closest_mc", direction="expansive", mc_id=mc_id, mc_pos=centers)
+            dists["fixed_0.16"].append(0.16)
+            closest_mc = get_boundary("closest_mc", direction="expansive", cf1=cf1, cf2=cf2, n=w, mc_id=mc_id, mc_pos=centers)
             dists["closest_mc"].append(closest_mc)
             dists["half_closest_mc"].append(closest_mc/2)
             if closest_mc == np.inf:
@@ -319,7 +301,7 @@ def process_mc_population(data_name, storage, mc_num):
             dists["sq_sum_feature"].append(get_squared_summed_feature_boundary(cf2, cf1, w))
 
             for key in dists.keys():
-                if key not in ["tavgcos", "tavgman", "tavgcheb", "inc_avgcos", "inc_avgman", "inc_avgcheb"]:
+                if key not in ["tavgcos", "tavgman", "tavgcheb", "inc_avgcos", "inc_avgman", "inc_avgcheb" , "10avgcos", "10avgman", "10avgcheb"]:
                     #print(key)
                     diffs[key].append(abs(np.array(dists[key][-1]-dists["tavg"][-1])))
 
@@ -339,6 +321,20 @@ def process_mc_population(data_name, storage, mc_num):
             diffs["inc_avgcos"].append(abs(np.array(dists["inc_avgcos"][-1]-dists["tavgcos"][-1])))
             diffs["inc_avgman"].append(abs(np.array(dists["inc_avgman"][-1]-dists["tavgman"][-1])))
             diffs["inc_avgcheb"].append(abs(np.array(dists["inc_avgcheb"][-1]-dists["tavgcheb"][-1])))
+
+            if len(mc_data) > 10:
+                dists["10avgcos"].append(get_unweighted_avg_distance(mc_data[-10:], center, dist="cosine"))
+                dists["10avgman"].append(get_unweighted_avg_distance(mc_data[-10:], center, dist="manhattan"))
+                dists["10avgcheb"].append(get_unweighted_avg_distance(mc_data[-10:], center, dist="chebyshev"))
+
+            else:
+                dists["10avgcos"].append(get_unweighted_avg_distance(mc_data, center, dist="cosine"))
+                dists["10avgman"].append(get_unweighted_avg_distance(mc_data, center, dist="manhattan"))
+                dists["10avgcheb"].append(get_unweighted_avg_distance(mc_data, center, dist="chebyshev"))
+
+            diffs["10avgcos"].append(abs(np.array(dists["10avgcos"][-1]-dists["tavgcos"][-1])))
+            diffs["10avgman"].append(abs(np.array(dists["10avgman"][-1]-dists["tavgman"][-1])))
+            diffs["10avgcheb"].append(abs(np.array(dists["10avgcheb"][-1]-dists["tavgcheb"][-1])))
 
     #print(np.std(diffs["fixed"]))
 
@@ -367,14 +363,14 @@ class PopMC:
 if __name__ == "__main__":
 
     parser = argparse.ArgumentParser()
-    parser.add_argument('--ds', default="complex9", type=str, help='Dataset')
+    parser.add_argument('--ds', default="pendigits", type=str, help='Dataset')
     parser.add_argument('--seed', default=0, type=int, help='Seed')
     parser.add_argument('--mc_num', default=10, type=int, help='MC Num')
     parser.add_argument('--batch_size', default=1000, type=int, help='Batch Size')
     args = parser.parse_args()
 
     storage = make_mc_population(args.ds, args.batch_size, args.mc_num, args.seed)
-    dists, diffs = process_mc_population(args.ds, storage, args.mc_num)
+    dists, diffs = process_mc_population(args.ds, storage)
 
     if not os.path.exists("population_results"):
         os.makedirs("population_results", exist_ok=True)
