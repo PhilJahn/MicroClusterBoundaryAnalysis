@@ -1,4 +1,6 @@
 import numpy as np
+from matplotlib import pyplot as plt
+import matplotlib.patches as ptc
 import utils
 from datahandler import load_data
 
@@ -197,14 +199,13 @@ def get_boundary_features(boundary_type, cf2, cf1, n, bypass=False):
         raise NotImplementedError
 
 # micro-cluster distribution-based boundaries
-def get_boundary_mcs(boundary_type, mc_id, mc_pos, distance, bypass, direction):
+def get_boundary_mcs(boundary_type, own_pos, mc_id, mc_pos, distance, bypass, direction):
     if mc_id is None or mc_pos is None:
         if bypass:
             return np.nan
         else:
             raise ValueError
     #print(mc_pos)
-    own_pos = mc_pos[mc_id]
     other_pos = []
     for mc_id2, mc_mean in mc_pos.items():
         if mc_id != mc_id2:
@@ -215,7 +216,7 @@ def get_boundary_mcs(boundary_type, mc_id, mc_pos, distance, bypass, direction):
                 return 0
             else:
                 return np.inf # if expansive, already too large
-        distances = utils.distance_calc(own_pos, other_pos, distance)
+        distances = utils.distance_calc(own_pos, np.array(other_pos), distance)
         return min(distances)
     elif boundary_type == "half_closest_mc":
         if len(other_pos) < 1:
@@ -223,7 +224,7 @@ def get_boundary_mcs(boundary_type, mc_id, mc_pos, distance, bypass, direction):
                 return 0
             else:
                 return np.inf # if expansive, already too large
-        distances = utils.distance_calc(own_pos, other_pos, distance)
+        distances = utils.distance_calc(own_pos, np.array(other_pos), distance)
         return min(distances)/2.0
     else:
         raise NotImplementedError
@@ -268,7 +269,10 @@ def get_boundary(boundary_type, direction, mc_id=None, data=None, cf2=None, cf1=
             cf2, cf1, n = extract_features(data)
         boundary_dist = get_boundary_features(boundary_type, cf2, cf1, n, bypass)
     elif boundary_type in mc_boundaries:
-        boundary_dist = get_boundary_mcs(boundary_type, mc_id, mc_pos, distance, bypass, direction)
+        if cf1 is None and data is not None:
+            cf2, cf1, n = extract_features(data)
+        center = cf1/n
+        boundary_dist = get_boundary_mcs(boundary_type, center, mc_id, mc_pos, distance, bypass, direction)
     elif boundary_type in data_boundaries:
         if cf1 is None and data is not None:
             cf2, cf1, n = extract_features(data)
