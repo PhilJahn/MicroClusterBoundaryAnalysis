@@ -10,18 +10,18 @@ The reimplementation for DenStream can be found in ```denstream.py```.
 
 To run the experiments using DenStream, use ```run_methods.py```, which offers the following parameters:
 
-| **Parameter**   | **Default Value** | **Function**                                       |
-|-----------------|-------------------|----------------------------------------------------|
-| --ds            | pendigits         | Dataset to perform the experiments on              |
-| --online        | clustream         | Stream clustering algorithm                        |
-| --batch         | 1000              | Evaluation batch size                              |
-| --init_size     | 1000              | Initialization size and stream_speed for DenStream |
-| --eps           | 0.16              | Epsilon value for DenStream                        |
-| --mu            | 10                | Mu/MinPts value for DenStream                      |
-| --mbf           | 2.0               | Maximum Boundary Factor value for CluStream        |
-| --max_mc        | 100               | Maximum MC Count for CluStream                     |
-| --delta         | 1000              | Delta value for CluStream                          |
-| --boundary_type | max_distance      | Boundary function to use with DenStream            |
+| **Parameter**   | **Default Value** | **Function**                                                      |
+|-----------------|-------------------|-------------------------------------------------------------------|
+| --ds            | pendigits         | Dataset to perform the experiments on                             |
+| --online        | clustream         | Stream clustering algorithm                                       |
+| --batch         | 1000              | Evaluation batch size                                             |
+| --init_size     | 1000              | Initialization size and stream_speed for DenStream                |
+| --eps           | 0.16              | Epsilon value for DenStream                                       |
+| --mu            | 10                | Mu/MinPts value for DenStream                                     |
+| --mbf           | 2.0               | Maximum Boundary Factor value for CluStream (t in original paper) |
+| --max_mc        | 100               | Maximum MC Count for CluStream                                    |
+| --delta         | 1000              | Delta value for CluStream                                         |
+| --boundary_type | max_distance      | Boundary function to use with DenStream                           |
 
 This will produce batch-wise snapshots of the micro-clusters in ```batch_files/``` and a log of all steps of the stream clustering process in ```process_logs/```. Due to the significant size of the resulting files, we omit them here.
 
