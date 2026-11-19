@@ -1,6 +1,7 @@
 # Repository for "What Fits Within a Micro-Cluster?"
 
 This repository contains the code for the SIGMOD 2027 Round 3 Experimental Analysis submission "What Fits Within a Micro-Cluster?".
+The repository has been updated to include the content for the Revision phase.
 
 ## DenStream / CluStream
 
@@ -10,18 +11,18 @@ The reimplementation for DenStream can be found in ```denstream.py```.
 
 To run the experiments using DenStream, use ```run_methods.py```, which offers the following parameters:
 
-| **Parameter**   | **Default Value** | **Function**                                                      |
-|-----------------|-------------------|-------------------------------------------------------------------|
-| --ds            | pendigits         | Dataset to perform the experiments on                             |
-| --online        | clustream         | Stream clustering algorithm                                       |
-| --batch         | 1000              | Evaluation batch size                                             |
-| --init_size     | 1000              | Initialization size and stream_speed for DenStream                |
-| --eps           | 0.16              | Epsilon value for DenStream                                       |
-| --mu            | 10                | Mu/MinPts value for DenStream                                     |
-| --mbf           | 2.0               | Maximum Boundary Factor value for CluStream (t in original paper) |
-| --max_mc        | 100               | Maximum MC Count for CluStream                                    |
-| --delta         | 1000              | Delta value for CluStream                                         |
-| --boundary_type | max_distance      | Boundary function to use with DenStream                           |
+| **Parameter**   | **Default Value** | **Function**                                                          |
+|-----------------|-------------------|-----------------------------------------------------------------------|
+| --ds            | pendigits         | Dataset to perform the experiments on                                 |
+| --online        | clustream         | Stream clustering algorithm                                           |
+| --batch         | 1000              | Evaluation batch size                                                 |
+| --init_size     | 1000              | Initialization size and stream_speed for DenStream                    |
+| --eps           | 0.16              | Epsilon value for DenStream                                           |
+| --mu            | 10                | Mu/MinPts value for DenStream                                         |
+| --mbf           | 2.0               | Tau/Maximum Boundary Factor value for CluStream (t in original paper) |
+| --max_mc        | 100               | Maximum MC Count for CluStream                                        |
+| --delta         | 1000              | Delta value for CluStream                                             |
+| --boundary_type | max_distance      | Boundary function to use with DenStream                               |
 
 This will produce batch-wise snapshots of the micro-clusters in ```batch_files/``` and a log of all steps of the stream clustering process in ```process_logs/```. Due to the significant size of the resulting files, we omit them here.
 
@@ -29,25 +30,35 @@ The naming scheme corresponds to *ds*_o*online*_bt*boundary_type*_b*batch*_i*ini
 
 The .sh-scripts for re-running these experiments can be found in ```Scripts/multirunCluStreamDS.sh``` and ```Scripts/multirunDenStreamDS.sh```.
 
-To evaluate the results, we use ```evaluate_full.py``` which will evaluate the full dataset (```evaluate_batch.py``` is called internally and performs batch-wise evaluations). The parameters are the same as in ```run_methods.py```, besides ```--processing``` which offers the option ```online``` for online evaluation (cf. Table 3 and 4) and ```offline``` for offline evaluation (cf. Figure 4).
+To evaluate the results, we use ```evaluate_full.py``` which will evaluate the full dataset (```evaluate_batch.py``` is called internally and performs batch-wise evaluations). The parameters are the same as in ```run_methods.py```, besides ```--processing``` which offers the option ```online``` for online evaluation (cf. Table 3 and 4) and ```offline``` for offline evaluation (cf. Figure 5).
 Here, it is important to note that we only support the adjacency-based offline clustering of DenStream.
 
-The results of this are stored in ```eval_files/```. We provide the final results of our experiments in .zip-files corresponding to the dataset name.
+The results of this are stored in ```eval_files/```. We provide the final results of our experiments in .zip-files corresponding to the dataset name plus the evaluation type (online/offline)
 
-The results are used by ```batch_figure_maker.py``` to create Figure 5. This requires the specification of the batch size and dataset. Only DenStream is supported.
+The results are used by ```batch_figure_maker.py``` to create Figure 6. This requires the specification of the batch size and dataset. Only DenStream is supported.
 
 We used ```table_maker.py``` with ```--table_type denstream``` to make Table 3 and  with ```--table_type clustream``` to make Table 4.
 
 ### Hyperparameter Grid
 
-The hyperparameter grid experiments for Figure 4 were run using ```run_grid_config.py``` and ```evaluate_grid_config.py```, which behave equivalently to the main experiments.
+The hyperparameter grid experiments for Figure 5 were run using ```run_grid_config.py``` and ```evaluate_grid_config.py```, which behave equivalently to the main experiments.
 Instead of specific hyperparameter values, they only use ```--config_id_start```, ```--config_id_stop``` and ```--config_count```, where ```--config_count``` specifies the number of configurations for eps and mu (DenStream) / max_mc and mbf (CluStream) to examine. The other two parameters only specify which of those configurations to specifically run/examine.
 
-A .sh-script for re-running these experiments can be found in ```Scripts/multirunDenStreamGrid.sh``` to rerun the experiments and ```Scirpts/multirunEvalDenStreamGrid``` to rerun the evaluations.
+A .sh-script for re-running these experiments can be found in ```Scripts/multirunDenStreamGrid.sh``` to rerun the experiments and ```Scripts/multirunEvalDenStreamGrid``` to rerun the evaluations.
 
 The results of our evaluation can be found in zip files in ```eval_files/``` as ```grid_{boundary method}```.
 
-To produce Figure 4, we use ```make_grid_figure.py```. Here, the ```--metric``` parameter supports ARI (```ari```), CMM (```cmm_alt```) and the number of clusters (```clunum```).
+To produce Figure 5, we use ```make_grid_figure.py```. Here, the ```--metric``` parameter supports ARI (```ari```), CMM (```cmm_alt```) and the number of clusters (```clunum```).
+
+### Hyperparameter Stability
+
+We use the same base content for our examination of the BIS behavior across hyperparameters as for Figure 5. We only iterate over the hyperparameters primarily controlling the boundary size (eps for DenStream, tau/mbf for CluStream).
+
+We use CluStream for this aspect, as well. The functionality is the same as for DenStream. A .sh-script for re-running the CluStream grid experiments can be found in ```Scripts/multirunCluStreamGrid.sh```.
+
+The online analysis is done with ```evaluate_grid_config_online.py``` and can be rerun with ```Scripts/multirunEvalDenStreamGrid.sh``` and ```Scripts/multirunEvalCluStreamGrid.sh```.
+
+To produce Figure 7, we use ```bis_stability.py```. Here, the ```--secondary``` parameter allows the setting of mu-values for DenStream and q-values for CluStream.
 
 ## Artificial MCs
 
@@ -73,9 +84,9 @@ We used ```table_maker.py``` with ```--table_type population``` to make Table 2.
 
 The motivation figures (Figure 1) were created using ```figure_maker.py``` using ```--figure_type motivation```
 
-The exemplar figures (Figure 2) were created using ```figure_maker.py``` using ```--figure_type exemplar```
+The exemplar figures (Figure 3) were created using ```figure_maker.py``` using ```--figure_type exemplar```
 
-The drift analysis figure (Figure 3) was created using ```drift_experiment.py```.
+The drift analysis figure (Figure 4) was created using ```drift_experiment.py```.
 
 ## Resource Analysis
 
@@ -93,7 +104,7 @@ The .sh-scripts for re-running these experiments are ```Scripts/multirunResource
 
 Our results can be found in a .zip file in ```resource_eval/```
 
-The Figure 6 was created using ```resource_figure_maker.py```.
+The Figure 8 was created using ```resource_figure_maker.py```.
 
 ## Boundary Ids
 
@@ -132,7 +143,7 @@ The identifiers for boundaries may differ between code parts. Real Method Key is
 ## Usage
 
 We ran our code using Python 3.12 in a Linux environment with slurm. The scripts in ```Scripts/``` need to be placed in the root folder for usage, though generally they are primarily intended to give information on which configurations we used.
-```requirements.txt``` contains the versions of Python packages we used, which were installed in a virtuale nviornment called ```venv```. 
+```requirements.txt``` contains the versions of Python packages we used, which were installed in a virtual enviornment called ```venv```. 
 
 ## Datasets
 
@@ -141,6 +152,10 @@ Some datasets (PenDigits (```pendigits```), Pokerhand (```pokerhand```), CoverTy
 Adult (```adult```) in its processed form has to be downloaded from [Zenodo](https://doi.org/10.5281/zenodo.12533514). The .csv-files need to be placed in the ```data/adult/```-folder.
 
 The remaining datasets (Electricity (```electricity```), StarLightCurves (```starlightcurves```), MIRS (```mirs```), Insects-Abrupt Balanced (```ìabrupt```) and SensorStream (```sensorstream```)) need to be downloaded from the [USP DS Repository](https://sites.google.com/view/uspdsrepository). The .csv-files need to be placed in the ```data/usp_download/```-folder.
+
+## Other Figures
+
+We include Figures 2 and 9 in the ```Figures/```-folder, along with the other figures
 
 ## External Code
 
