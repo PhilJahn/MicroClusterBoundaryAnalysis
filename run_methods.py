@@ -317,6 +317,7 @@ if __name__ == '__main__':
     parser.add_argument('--mbf', default=2.0, type=float, help='MBF for CluStream')
     parser.add_argument('--max_mc', default=100, type=int, help='Maximum MC Count for CluStream')
     parser.add_argument('--delta', default=1000, type=float, help='Delta for CluStream')
+    parser.add_argument('--change_window', default=2000, type=float, help='Grace Period for Window CluStream')
     parser.add_argument('--boundary_type', default='max_distance', type=str, help='Boundary Type')
     args = parser.parse_args()
     args.minc = args.mu

@@ -21,7 +21,7 @@ if __name__ == "__main__":
     parser.add_argument('--init_size', default=1000, type=int, help='Initialization Size/Speed')
     parser.add_argument('--config_count', default=50, type=int, help='Configuration number per hyperparameter')
     parser.add_argument('--metric', default="ari", type=str, help='Metric to display')
-    parser.add_argument('--boundary_type', default='max_deviation', type=str, help='Boundary Type')
+    parser.add_argument('--boundary_type', default='weighted_avg_distance', type=str, help='Boundary Type')
     args = parser.parse_args()
 
     args.beta = 0.2
@@ -43,7 +43,7 @@ if __name__ == "__main__":
     store_file_name = f"grid_files/{args.processing}_eval_o{args.online}_bt{args.boundary_type}_b{args.batch}.npy"
     if not os.path.exists(store_file_name):
         storage = {}
-        for config_id1 in range(args.config_count):
+        for config_id1 in range(args.config_count-20):
             storage[config_id1] = {}
             for config_id2 in range(args.config_count):
                 config_id = config_id1 * args.config_count + config_id2
@@ -67,15 +67,16 @@ if __name__ == "__main__":
             os.makedirs(f"grid_files/", exist_ok=True)
         np.save(store_file_name, storage)
     storage = np.load(store_file_name, allow_pickle=True).item()
-    metric_vals = np.zeros((args.config_count, args.config_count))
-    for config_id1 in range(args.config_count):
+    redux = 20
+    metric_vals = np.zeros((args.config_count-redux, args.config_count))
+    for config_id1 in range(args.config_count-redux):
         for config_id2 in range(args.config_count):
             print(config_id1, config_id2, storage[config_id1][config_id2], flush=True)
             metric_vals[config_id1, config_id2] = storage[config_id1][config_id2][args.metric]
 
     y_keys = []
     x_keys = []
-    for config_id1 in range(args.config_count):
+    for config_id1 in range(args.config_count-redux):
         x_keys = []
         for config_id2 in range(args.config_count):
             config_id = config_id1 * args.config_count + config_id2
@@ -93,8 +94,8 @@ if __name__ == "__main__":
     else:
         x_indices = range(len(x_keys))
         x_labels = x_keys
-    if len(y_keys) > 10:
-        y_indices = np.linspace(0, len(y_keys), endpoint=False, num=10, dtype=int)
+    if len(y_keys) > 6:
+        y_indices = np.linspace(0, len(y_keys), endpoint=False, num=6, dtype=int)
         y_labels = np.array(y_keys)[y_indices]
         y_labels = ['%.3f' % float(y_label) for y_label in y_labels]
     else:
@@ -114,6 +115,8 @@ if __name__ == "__main__":
         plt.imshow(metric_vals, vmin=0.3, vmax=1, aspect="equal", origin="lower")
     elif args.metric == "clunum":
         plt.imshow(metric_vals, vmin=1, vmax=100, aspect="equal", origin="lower")
+    elif args.metric == "non_one_avg_max_score_mean":
+        plt.imshow(metric_vals, vmin=-1, vmax=1, aspect="equal", origin="lower")
     else:
         plt.imshow(metric_vals, vmin=0, vmax=0.7, aspect="equal", origin="lower")
     if args.online == "denstream":

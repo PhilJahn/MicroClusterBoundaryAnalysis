@@ -130,6 +130,7 @@ def run_batch_evaluation(args):
         non_one_avg_diff_scores = []
         non_one_avg_abs_diff_scores = []
         non_one_avg_max_diff_scores = []
+        non_one_avg_max_abs_diff_scores = []
         #
         for mc_id, mc in mcs_dict.items():
             avg_diffs.append(abs(mc["avg_diff"]))
@@ -140,6 +141,7 @@ def run_batch_evaluation(args):
                     non_one_avg_diff_scores.append(mc["avg_diff"] / (mc["boundary"] + mc["avg_extent"]) * -1)
                     non_one_avg_abs_diff_scores.append(abs(mc["avg_diff"]) / (mc["boundary"] + mc["avg_extent"]))
                     non_one_avg_max_diff_scores.append(mc["avg_diff"] / max(mc["boundary"], mc["avg_extent"]) * -1)
+                    non_one_avg_max_abs_diff_scores.append(abs(mc["avg_diff"]) / max(mc["boundary"], mc["avg_extent"]))
 
 
         #
@@ -160,6 +162,10 @@ def run_batch_evaluation(args):
         batch_result_dict["batch_mean_non_one_avg_max_score"] = float(np.mean(non_one_avg_max_diff_scores))
         batch_result_dict["batch_std_non_one_avg_max_score"] = float(np.std(non_one_avg_max_diff_scores))
         batch_result_dict["batch_median_non_one_avg_max_score"] = float(np.median(non_one_avg_max_diff_scores))
+
+        batch_result_dict["batch_mean_non_one_avg_max_abs_score"] = float(np.mean(non_one_avg_max_abs_diff_scores))
+        batch_result_dict["batch_std_non_one_avg_max_abs_score"] = float(np.std(non_one_avg_max_abs_diff_scores))
+        batch_result_dict["batch_median_non_one_avg_max_abs_score"] = float(np.median(non_one_avg_max_abs_diff_scores))
 
         # batch_result_dict["mean_max_difference"] = float(np.mean(max_diffs))
         # batch_result_dict["std_max_difference"] = float(np.std(max_diffs))

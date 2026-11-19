@@ -11,7 +11,7 @@ from boundary_handler import get_true_max_distance, get_unweighted_avg_distance,
 from mc_handler import make_exemplar
 
 from matplotlib.collections import PatchCollection
-from matplotlib.patches import Circle, Polygon, Wedge, Ellipse
+from matplotlib.patches import Circle, Polygon, Wedge, Ellipse, FancyArrowPatch, FancyArrow
 import matplotlib.colors
 
 
@@ -53,7 +53,7 @@ def make_exemplar_figure(exemplar, num):
     colors["fixed"] = "#AA4499"
     colors["10_avg"] = "#44AA99"
     colors["dnorm_deviation"] = "darkblue"
-    colors["inc_max"] = "orange"
+    colors["inc_max"] = "orangered"
     colors["inc_avg"] = "#661100"
     colors["weighted_up"] = "#6699CC"
     colors["sum_features"] = "brown"
@@ -137,7 +137,7 @@ def make_motivation_figure(boundary, num):
     boundary_types = ["average_distance","10_avg","inc_avg","normed_deviation","maximum_deviation","average_deviation","dnorm_deviation","norm_features","sum_features","inc_max", "maximum_distance",  "weighted_up"]
     print(len(boundary_types))
 
-    fig = plt.figure(figsize=(10,10))
+    fig = plt.figure(figsize=(8,10))
 
     plt.rcParams.update({'font.size': 55})
     plt.rcParams["font.family"] = "serif"
@@ -157,7 +157,7 @@ def make_motivation_figure(boundary, num):
     colors["fixed"] = "#AA4499"
     colors["10_avg"] = "#44AA99"
     colors["dnorm_deviation"] = "darkblue"
-    colors["inc_max"] = "orange"
+    colors["inc_max"] = "orangered"
     colors["inc_avg"] = "#661100"
     colors["weighted_up"] = "#6699CC"
     colors["sum_features"] = "brown"
@@ -191,23 +191,50 @@ def make_motivation_figure(boundary, num):
         color = "#6699CC"
 
 
-    #plt.axis("equal")
+    plt.axis("equal")
     if boundary == "vector":
         boundary_patch = Ellipse(center, width=std[0]*2, height=std[1]*2, fill=True, color="blue", angle=0)
+        plt.gca().add_patch(boundary_patch)
+
     else:
-        boundary_patch =  Circle(center, radius=dist, fill=True, color=color)
-    plt.gca().add_patch(boundary_patch)
+        boundary_patch = Circle(center, radius=dist, fill=True, color=color)
+        plt.gca().add_patch(boundary_patch)
 
     plt.ylim(-5, 105)
-    plt.xlim(-5, 105)
+    #plt.xlim(20, 80)
 
     plt.scatter(X[:,0], X[:,1], color="black", alpha=0.5)
     avg_boundary = Circle(center, radius=avg, fill=False, linestyle="--", lw=5)
     plt.gca().add_patch(avg_boundary)
-    plt.text(-20, 110, num, horizontalalignment='center', fontsize ="large")
+    plt.text(0, 110, num, horizontalalignment='center', fontsize ="large")
+
+    if boundary == "vector":
+        arrowx = FancyArrow(x=center[0], y=center[1], dx=std[0], dy=0, length_includes_head =True,
+                           head_length=5, head_width=5, width=1.5,
+                           color="orangered", alpha=0.8)
+        arrowy = FancyArrow(x=center[0], y=center[1], dx=0, dy=std[1], length_includes_head =True,
+                           head_length=5, head_width=5, width=1.5,
+                           color="orangered", alpha=0.8)
+        plt.gca().add_patch(arrowx)
+        plt.gca().add_patch(arrowy)
+        plt.text(center[0]+std[0]+27, center[1], f"${std[0]:.1f}$", horizontalalignment='center', fontsize="medium", color="orangered")
+        plt.text(center[0]+22, center[1]+max(std[1]+5,avg+3), f"${std[1]:.1f}$", horizontalalignment='center', fontsize="medium", color="orangered")
+        print(avg)
+    else:
+        arrow_dimlen = dist/(2**0.5)
+        if boundary == "norm_features":
+            actual_dist = get_squared_normed_feature_boundary(cf2, cf1, w)
+            plt.text(center[0]+24, center[1]+42, "$\\sqrt{" + f"{actual_dist:.0f}" + "}$", horizontalalignment='center', fontsize="medium", color="orangered")
+        else:
+            arrow = FancyArrow(x=center[0], y=center[1], dx=arrow_dimlen, dy=arrow_dimlen, length_includes_head=True,
+                               head_length=5, head_width=5, width=1.5,
+                               color="orangered", alpha=0.8)
+            plt.text(center[0]+max(arrow_dimlen+5,avg+3), center[1]+max(arrow_dimlen+1,avg-1), f"${dist:.1f}$", horizontalalignment='center', fontsize="medium", color="orangered")
+            plt.gca().add_patch(arrow)
 
     plt.savefig(f"motivation_{boundary}.pdf", bbox_inches='tight')
-    plt.show()
+
+    #plt.show()
     plt.close()
 
 
@@ -221,12 +248,12 @@ if __name__ == "__main__":
     if figure_type == "motivation":
         make_motivation_figure(boundary="vector", num=1)
         make_motivation_figure(boundary="normed_deviation", num=2)
-        make_motivation_figure(boundary="maximum_deviation", num=3)
-        make_motivation_figure(boundary="average_deviation", num=4)
-        make_motivation_figure(boundary="norm_features", num=5)
-        make_motivation_figure(boundary="10_avg", num=6)
-        make_motivation_figure(boundary="inc_avg", num=7)
-        make_motivation_figure(boundary="weighted_up", num=8)
+        #######make_motivation_figure(boundary="maximum_deviation", num=3)
+        make_motivation_figure(boundary="average_deviation", num=3)
+        make_motivation_figure(boundary="norm_features", num=4)
+        make_motivation_figure(boundary="10_avg", num=5)
+        #make_motivation_figure(boundary="inc_avg", num=7)
+        #make_motivation_figure(boundary="weighted_up", num=8)
     elif figure_type == "exemplar":
         for exemplar in ["filled", "ring", "long", "long_angle", "multi", "lopside"]:
             make_exemplar_figure(exemplar, 1000)

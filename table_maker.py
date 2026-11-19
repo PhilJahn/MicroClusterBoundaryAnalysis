@@ -109,6 +109,7 @@ metric_name_table["avg_diff_median"] = "Diff."
 metric_name_table["non_one_avg_diff_median"] = "Diff."
 metric_name_table["non_one_avg_score_mean"] = "BIS (old)"
 metric_name_table["non_one_avg_max_score_mean"] = "BIS"
+metric_name_table["non_one_final_score"] = "aBIS"
 
 def format_number(number, positions):
     postfix = ""
@@ -470,7 +471,7 @@ def main_table(table_type, metrics, boundary_functions, datasets, markdown):
     for _ in datasets:
         table_str += "|"
         for _ in metrics:
-            table_str += "c"
+            table_str += "r"
     table_str += "}\n\\toprule\n"
     table_str += "Dataset "
     for ds in datasets:
@@ -484,6 +485,11 @@ def main_table(table_type, metrics, boundary_functions, datasets, markdown):
     for _ in datasets:
         for metric in metrics:
             table_str += "&" + metric_name_table[metric]
+
+    if "non_one_final_score" in metrics:
+        metrics.remove("non_one_final_score")
+        metrics.append("non_one_final_score_mean")
+        metrics.append("non_one_final_score_std")
 
     result_store = {}
     for boundary_function in boundary_functions:
@@ -526,7 +532,7 @@ def main_table(table_type, metrics, boundary_functions, datasets, markdown):
         result_store[dataset]["best"] = {}
         result_store[dataset]["sbest"] = {}
         for metric in metrics:
-            if metric in ["avg_diff_median", "non_one_avg_diff_median"]:
+            if metric in ["avg_diff_median", "non_one_avg_diff_median", "non_one_final_score_mean"]: #  smaller is better
                 result_store[dataset]["best"][metric] = np.inf
                 result_store[dataset]["sbest"][metric] = np.inf
                 for bf in boundary_functions:
@@ -561,6 +567,9 @@ def main_table(table_type, metrics, boundary_functions, datasets, markdown):
 
     table_str += "\\\\\\midrule\n"
 
+    if "non_one_final_score_std" in metrics:
+        metrics.remove("non_one_final_score_std")
+
     for bf in boundary_functions:
         if bf in ["max_distance", "weighted_avg_distance"] and not markdown:
             table_str += "\\cellcolor{gray!25}"
@@ -571,12 +580,23 @@ def main_table(table_type, metrics, boundary_functions, datasets, markdown):
                 if bf in ["max_distance", "weighted_avg_distance"] and not markdown:
                     table_str += "\\cellcolor{gray!25}"
                 value = result_store[dataset][bf][metric]
+
+                if metric == "non_one_final_score_mean":
+                    std = result_store[dataset][bf]["non_one_final_score_std"]
+
                 if value == np.inf:
                     value_str = "$\\infty$"
                 elif value == np.nan or value == float("nan") or str(value) == "nan":
                     value_str = "nan"
                 else:
-                    value_str = f"{value:0.2f}"
+                    if metric == "non_one_final_score_mean":
+                        value_str = "\\textcolor{metareviewer}{"
+                        value_str += f"{round(value*100)} $\\pm$ {round(std*100)}"
+                        value_str += "}"
+                    else:
+                        value_str = "\\textcolor{other}{"
+                        value_str += f"{round(value*100)}"
+                        value_str += "}"
                 needs_closure = False
                 if value == result_store[dataset]["best"][metric]:
                     if bf not in ["max_distance", "weighted_avg_distance"]:
@@ -638,7 +658,7 @@ if __name__ == "__main__":
         output_file.write(table)
     elif table_type in ["clustream", "denstream"]:
 
-        table_metrics = ["purity", "temporal_silhouette", "non_one_avg_max_score_mean"]
+        table_metrics = ["purity", "temporal_silhouette", "non_one_avg_max_score_mean", "non_one_final_score"]
 
         datasets = ["mirs", "starlightcurves", "pendigits", "electricity", "adult", "iabrupt", "kddcup99", "covertype"]
 

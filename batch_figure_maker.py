@@ -1,5 +1,6 @@
 import argparse
 import os
+import traceback
 
 import numpy as np
 from matplotlib import pyplot as plt
@@ -8,13 +9,13 @@ from datahandler import load_data
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('--ds', default="mirs", type=str, help='Dataset')
+    parser.add_argument('--ds', default="sensorstream", type=str, help='Dataset')
     parser.add_argument('--online', default="denstream", type=str, help='Online Method')
     parser.add_argument('--batch', default=1000, type=int, help='Batch Size for Stream Evaluation')
     args = parser.parse_args()
 
-    metric_mean = "batch_mean_non_one_avg_max_score"
-    metric_std = "batch_std_non_one_avg_max_score"
+    metric_mean = "batch_mean_non_one_avg_max_abs_score"
+    metric_std = "batch_std_non_one_avg_max_abs_score"
 
     args.init_size = 1000
     args.eps = 0.16
@@ -46,7 +47,7 @@ if __name__ == "__main__":
     colors["latest_avg"] = "#661100"
     colors["wub"] = "#6699CC"
 
-    plt.figure(figsize=(18,3.3))
+    plt.figure(figsize=(18,3))
 
 
     stream_batch_num = int(np.ceil(len(stream) / args.batch))
@@ -70,6 +71,7 @@ if __name__ == "__main__":
                 vals_mean.append(batch_eval[metric_mean])
                 vals_std.append(batch_eval[metric_std])
             except:
+                print(traceback.format_exc(), flush=True)
                 print(name, args.batch_id, "not found")
                 vals_mean.append(np.nan)
                 vals_std.append(np.nan)
@@ -80,12 +82,12 @@ if __name__ == "__main__":
         plt.fill_between(np.arange(len(batch_ids)-1, dtype=np.int64)+1, vals_mean-vals_std, vals_mean+vals_std, alpha=0.2, color=colors[boundary_type])
         plt.plot(np.arange(len(batch_ids)-1, dtype=np.int64)+1, vals_mean, color=colors[boundary_type])
         plt.scatter(np.arange(len(batch_ids)-1)+1, vals_mean, color=colors[boundary_type], s=5)
-    plt.ylabel("Boundary\nInconsistency\nScore")
+    plt.ylabel("aBIS")
     plt.xlabel("Batch Number")
     #https://stackoverflow.com/questions/52229875/how-to-force-matplotlib-to-show-values-on-x-axis-as-integers
     if not os.path.exists(f"figures/"):
         os.makedirs(f"figures/", exist_ok=True)
-    plt.savefig(f"figures/batch_eval_figure_{args.ds}_{args.online}.pdf", bbox_inches="tight")
+    plt.savefig(f"figures/batch_eval_figure_{args.ds}_{args.online}_abis.pdf", bbox_inches="tight")
     plt.show()
 
     plt.figure(figsize=(18, 1))

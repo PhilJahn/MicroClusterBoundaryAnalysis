@@ -17,6 +17,7 @@ if __name__ == "__main__":
     parser.add_argument('--mbf', default=2.0, type=float, help='MBF for CluStream')
     parser.add_argument('--max_mc', default=100, type=int, help='Maximum MC Count for CluStream')
     parser.add_argument('--delta', default=1000.0, type=float, help='Delta for CluStream')
+    parser.add_argument('--change_window', default=2000, type=float, help='Grace Period for Window CluStream')
     parser.add_argument('--boundary_type', default='max_distance', type=str, help='Boundary Type')
     parser.add_argument('--processing', default='online', type=str, help='Boundary Type')
     args = parser.parse_args()
@@ -53,6 +54,9 @@ if __name__ == "__main__":
     non_one_avg_abs_diff_scores = []
     max_abs_diff_scores = []
     non_one_max_abs_diff_scores = []
+
+    avg_abs_max_diff_scores = []
+    non_one_avg_abs_max_diff_scores = []
 
     over_ctr = 0
     under_ctr = 0
@@ -100,6 +104,8 @@ if __name__ == "__main__":
                     max_abs_diff_scores.append(abs(mc_dict["max_diff"]) / (mc_dict["boundary"] + mc_dict["max_extent"]))
                     avg_max_diff_scores.append(mc_dict["avg_diff"] / max(mc_dict["boundary"], mc_dict["avg_extent"]) * -1)
 
+                    avg_abs_max_diff_scores.append(abs(mc_dict["avg_diff"]) / max(mc_dict["boundary"], mc_dict["avg_extent"]))
+
                 if mc_dict["count"] > 1:
                     non_one_avg_diffs.append(abs(mc_dict["avg_diff"]))
                     non_one_max_diffs.append(abs(mc_dict["max_diff"]))
@@ -122,6 +128,7 @@ if __name__ == "__main__":
                         non_one_max_abs_diff_scores.append(abs(mc_dict["max_diff"]) / (mc_dict["boundary"] + mc_dict["max_extent"]))
 
                         non_one_avg_max_diff_scores.append(mc_dict["avg_diff"] / max(mc_dict["boundary"], mc_dict["avg_extent"]) * -1)
+                        non_one_avg_abs_max_diff_scores.append(abs(mc_dict["avg_diff"]) / max(mc_dict["boundary"], mc_dict["avg_extent"]))
 
             operations = load_operations(name, args)
             new_ctr += operations["new"]
@@ -203,10 +210,16 @@ if __name__ == "__main__":
         full_result_dict["avg_max_score_mean"] = float(np.mean(avg_max_diff_scores))
         full_result_dict["avg_max_score_std"] = float(np.std(avg_max_diff_scores))
         full_result_dict["avg_max_score_median"] = float(np.median(avg_max_diff_scores))
-
         full_result_dict["non_one_avg_max_score_mean"] = float(np.mean(non_one_avg_max_diff_scores))
         full_result_dict["non_one_avg_max_score_std"] = float(np.std(non_one_avg_max_diff_scores))
         full_result_dict["non_one_avg_max_score_median"] = float(np.median(non_one_avg_max_diff_scores))
+
+        full_result_dict["final_score_mean"] = float(np.mean(avg_abs_max_diff_scores))
+        full_result_dict["final_score_std"] = float(np.std(avg_abs_max_diff_scores))
+        full_result_dict["final_score_median"] = float(np.median(avg_abs_max_diff_scores))
+        full_result_dict["non_one_final_score_mean"] = float(np.mean(non_one_avg_abs_max_diff_scores))
+        full_result_dict["non_one_final_score_std"] = float(np.std(non_one_avg_abs_max_diff_scores))
+        full_result_dict["non_one_final_score_median"] = float(np.median(non_one_avg_abs_max_diff_scores))
 
         full_result_dict["full_insert_ratio"] = insert_ctr / all_ctr
         full_result_dict["full_one_insert_ratio"] = one_insert_ctr / all_ctr
