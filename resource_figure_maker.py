@@ -88,6 +88,11 @@ def make_resource_figure(resource_type, scaling_type):
     plt.rcParams.update({'font.size': 35})
     plt.rcParams["font.family"] = "serif"
     plt.rcParams["font.serif"] = ["Times New Roman"]
+
+    # https://phyletica.org/matplotlib-fonts/
+    plt.rcParams['pdf.fonttype'] = 42
+    plt.rcParams['ps.fonttype'] = 42
+
     plt.figure(figsize=(15, 5))
     if scaling_type == "d":
         plt.xlabel("Dimensionality")

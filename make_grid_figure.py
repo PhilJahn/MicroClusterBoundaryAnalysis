@@ -21,7 +21,7 @@ if __name__ == "__main__":
     parser.add_argument('--init_size', default=1000, type=int, help='Initialization Size/Speed')
     parser.add_argument('--config_count', default=50, type=int, help='Configuration number per hyperparameter')
     parser.add_argument('--metric', default="ari", type=str, help='Metric to display')
-    parser.add_argument('--boundary_type', default='weighted_avg_distance', type=str, help='Boundary Type')
+    parser.add_argument('--boundary_type', default='normed_features', type=str, help='Boundary Type')
     args = parser.parse_args()
 
     args.beta = 0.2
@@ -107,6 +107,10 @@ if __name__ == "__main__":
     plt.rcParams["font.serif"] = ["Times New Roman"]
     plt.rcParams["mathtext.fontset"] = "cm"
     #plt.rcParams['mathtext.fontsize'] = 50
+
+    # https://phyletica.org/matplotlib-fonts/
+    plt.rcParams['pdf.fonttype'] = 42
+    plt.rcParams['ps.fonttype'] = 42
 
     print(np.min(metric_vals), np.max(metric_vals), np.argmin(metric_vals), np.argmax(metric_vals))
 

@@ -31,6 +31,10 @@ if __name__ == "__main__":
     plt.rcParams["font.family"] = "serif"
     plt.rcParams["font.serif"] = ["Times New Roman"]
 
+    # https://phyletica.org/matplotlib-fonts/
+    plt.rcParams['pdf.fonttype'] = 42
+    plt.rcParams['ps.fonttype'] = 42
+
     stream, labels = load_data(args.ds)
 
     boundary_types = ["normed_deviation", "max_deviation", "average_deviation", "normed_features", "latest_avg"]

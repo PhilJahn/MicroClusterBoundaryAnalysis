@@ -37,6 +37,10 @@ def make_exemplar_figure(exemplar, num):
     plt.rcParams["font.family"] = "serif"
     plt.rcParams["font.serif"] = ["Times New Roman"]
 
+    # https://phyletica.org/matplotlib-fonts/
+    plt.rcParams['pdf.fonttype'] = 42
+    plt.rcParams['ps.fonttype'] = 42
+
     #colors = ["#006BA4", "#FF800E", "#ABABAB", "#595959", "#5F9ED1", "#C85200", "#003366", "#4d2210", "#898989", "#A2C8EC", "#FFBC79", "#CFCFCF"]
 
     # https://stackoverflow.com/questions/57153428/r-plot-color-combinations-that-are-colorblind-accessible
@@ -96,6 +100,10 @@ def make_exemplar_figure(exemplar, num):
         #print(color)
         distwedge = Wedge(center, dist, theta1, theta2, width=dist, color=colors[boundary], alpha=0.7)
         plt.gca().add_patch(distwedge)
+
+    avg_boundary = Circle(center, radius=get_unweighted_avg_distance(X, center), fill=False, linestyle="--", lw=5)
+    plt.gca().add_patch(avg_boundary)
+
     plt.tight_layout()
     plt.xlim([center[0]-0.9,center[0]+0.8])
     plt.ylim([center[1]-0.8,center[1]+1])
@@ -142,6 +150,10 @@ def make_motivation_figure(boundary, num):
     plt.rcParams.update({'font.size': 55})
     plt.rcParams["font.family"] = "serif"
     plt.rcParams["font.serif"] = ["Times New Roman"]
+
+    # https://phyletica.org/matplotlib-fonts/
+    plt.rcParams['pdf.fonttype'] = 42
+    plt.rcParams['ps.fonttype'] = 42
 
     # https://stackoverflow.com/questions/57153428/r-plot-color-combinations-that-are-colorblind-accessible
     # "#88CCEE", "#CC6677", "#DDCC77", "#117733", "#332288", "#AA4499", #44AA99", "#999933", "#882255", "#661100", "#6699CC", "#888888"
@@ -241,7 +253,7 @@ def make_motivation_figure(boundary, num):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument('--figure_type', default="motivation", type=str, help='Figure Type')
+    parser.add_argument('--figure_type', default="exemplar", type=str, help='Figure Type')
     args = parser.parse_args()
 
     figure_type = args.figure_type

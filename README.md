@@ -1,6 +1,6 @@
 # Repository for "What Fits Within a Micro-Cluster?"
 
-This repository contains the code for the SIGMOD 2027 Round 3 Experimental Analysis submission "What Fits Within a Micro-Cluster?".
+This repository contains the code for the SIGMOD 2027 paper "What Fits Within a Micro-Cluster?" by Philipp Jahn, Collin Leiber and Thomas Seidl.
 The repository has been updated to include the content for the Revision phase.
 
 ## DenStream / CluStream
@@ -166,3 +166,18 @@ The code in ```clustpy_metrics/``` stems from [ClustPy](https://github.com/colli
 The code in ```TSindex.py``` is from the [official repository](https://github.com/CN-TU/py-temporal-silhouette) for the Temporal silhouette index
 
 The (unused) code in ```cmm.py``` is adapted from the CMM code provided in the [repository for "Going Offline: An Evaluation of the Offline Phase in Stream Clustering"](https://github.com/PhilJahn/SCOPE/).
+
+## Citation
+
+If you use our code in your research or applications, please consider citing our paper. 
+
+```
+@inproceedings{jahn2027microcluster,
+  author       = {Philipp Jahn, Collin Leiber, Thomas Seidl},
+  title        = {What Fits Within a Micro-Cluster?},
+  booktitle    = {International Conference on Management of Data,
+                  {SIGMOD/PODS}, Huntington Beach, USA, June 13-19, 2027},
+  publisher    = {{ACM}},
+  year         = {2027},
+}
+```
